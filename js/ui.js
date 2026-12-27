@@ -29,7 +29,11 @@ class GameUI {
       btnRelease: document.getElementById('btn-release'),
       btnMute: document.getElementById('btn-mute'),
       btnSalvage: document.getElementById('btn-salvage'),
+      btnSkipCatchup: document.getElementById('btn-skip-catchup'),
+      workshopTitle: document.getElementById('workshop-title'),
       workshopRes: document.getElementById('workshop-res'),
+      btnContinue: document.getElementById('btn-continue'),
+      btnManualSave: document.getElementById('btn-manual-save'),
       toast: document.getElementById('toast'),
       titleOverlay: document.getElementById('overlay-title'),
       upgradeOverlay: document.getElementById('overlay-upgrade'),
@@ -47,6 +51,15 @@ class GameUI {
     this.game = game;
 
     document.getElementById('btn-start').addEventListener('click', () => game.startNewGame());
+    if (this.el.btnContinue) {
+      this.el.btnContinue.addEventListener('click', () => game.loadSavedGame());
+    }
+    if (this.el.btnManualSave) {
+      this.el.btnManualSave.addEventListener('click', () => game.saveGame(false));
+    }
+    if (this.el.btnSkipCatchup) {
+      this.el.btnSkipCatchup.addEventListener('click', () => game.skipCatchupAndStart());
+    }
     document.getElementById('btn-restart').addEventListener('click', () => game.startNewGame());
     document.getElementById('btn-resume').addEventListener('click', () => game.togglePause());
     document.getElementById('btn-pause').addEventListener('click', () => game.togglePause());
@@ -170,6 +183,20 @@ class GameUI {
       const muted = AC.sound.toggleMute();
       this.el.btnMute.textContent = muted ? '🔇' : '🔊';
     });
+    this.refreshSaveButton(game);
+  }
+
+  refreshSaveButton(game) {
+    if (!this.el.btnContinue) return;
+    const info = game.getSaveInfo ? game.getSaveInfo() : null;
+    if (!info) {
+      this.el.btnContinue.classList.add('hidden');
+      return;
+    }
+    const diffDef = AC.CONFIG.DIFFICULTY[info.difficulty] || AC.CONFIG.DIFFICULTY.normal;
+    const label = `${diffDef.name}${info.hellMode ? '·🔥地狱' : ''}`;
+    this.el.btnContinue.textContent = `📂 继续存档（第${info.wave}波 · ${label}）`;
+    this.el.btnContinue.classList.remove('hidden');
   }
 
   hideAllOverlays() {
@@ -186,6 +213,7 @@ class GameUI {
   showTitle() {
     this.hideAllOverlays();
     this.el.titleOverlay.classList.remove('hidden');
+    if (this.game) this.refreshSaveButton(this.game);
   }
 
   updateWaveBanner(text) {
@@ -307,6 +335,15 @@ class GameUI {
 
   showUpgradeModal(game) {
     this.el.upgradeOverlay.classList.remove('hidden');
+    const isCatchup = (game.pendingCatchupUpgrades || 0) > 0;
+    if (this.el.workshopTitle) {
+      this.el.workshopTitle.textContent = isCatchup
+        ? `🔑 选关补选强化 · 剩余 ${game.pendingCatchupUpgrades} 次`
+        : '阿基米德工坊 · 消耗资源锻造黑科技';
+    }
+    if (this.el.btnSkipCatchup) {
+      this.el.btnSkipCatchup.classList.toggle('hidden', !isCatchup);
+    }
     this.el.workshopRes.innerHTML = `
       <span>当前库存：</span>
       <span>🪵 ${game.resources.wood} 木</span>
