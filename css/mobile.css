@@ -224,15 +224,44 @@ html, body {
   white-space: nowrap;
 }
 
-/* 右下角：右手大拇指核心动作区 */
+/* 右下角：右手大拇指一体化核心动作区（按住起吊 / 上滑甩出） */
 #mob-actions {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
   z-index: 12;
+}
+
+.release-zone {
+  padding: 8px 16px;
+  border-radius: 20px;
+  border: 2px dashed rgba(255, 160, 90, 0.72);
+  background: rgba(58, 22, 14, 0.58);
+  color: #ffd099;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.16s, transform 0.16s, background 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.release-zone.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.release-zone.armed {
+  background: linear-gradient(180deg, #e04a2b, #9e2612);
+  border: 2px solid #ffe28a;
+  color: #fff6db;
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 0 20px rgba(255, 110, 50, 0.92);
 }
 
 .action-circle {
@@ -246,36 +275,30 @@ html, body {
   font-weight: 800;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   touch-action: none;
-}
-
-.action-circle:active {
-  transform: scale(0.92);
-}
-
-#btn-mob-release {
-  width: 72px;
-  height: 72px;
-  background: radial-gradient(circle at 35% 30%, #b84a2f, #6e2315);
-  font-size: 13px;
-}
-
-#btn-mob-release.active {
-  box-shadow: 0 0 18px rgba(255, 130, 60, 0.85);
+  transition: box-shadow 0.12s, background 0.12s;
 }
 
 #btn-mob-primary {
-  width: 96px;
-  height: 96px;
+  width: 100px;
+  height: 100px;
   background: radial-gradient(circle at 35% 30%, #d99d36, #8f5c14);
   color: #241406;
-  font-size: 16px;
+  font-size: 16.5px;
+  will-change: transform;
+}
+
+#btn-mob-primary.armed {
+  background: radial-gradient(circle at 35% 30%, #f05a38, #9c2411);
+  color: #fff4d4;
+  border-color: #fff0a6;
+  box-shadow: 0 0 24px rgba(255, 100, 45, 0.95);
 }
 
 #btn-mob-primary .sub {
   font-size: 10.5px;
   font-weight: 700;
   margin-top: 2px;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 /* 浮动提示条 */
