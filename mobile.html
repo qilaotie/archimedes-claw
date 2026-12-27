@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261227e" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261227f" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -103,6 +103,11 @@
         <button class="diff-btn" data-diff="easy">简单模式<span>原版轻松节奏</span></button>
         <button class="diff-btn selected" data-diff="normal">正常模式<span>舰队更密 · 集火炮塔</span></button>
       </div>
+      <label id="hell-box" class="hell-toggle">
+        <input type="checkbox" id="toggle-hell" />
+        <span>🔥 地狱模式开关</span>
+        <small>叠加高压：造价大涨 · 清屏削弱 · 密集舰海</small>
+      </label>
       <button id="btn-start" class="cta-btn">守卫叙拉古</button><br />
       <a class="link-desktop" href="index.html?desktop=1">切换到电脑版</a>
     </div>
@@ -136,13 +141,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227e"></script>
-  <script src="js/audio.js?v=20261227e"></script>
-  <script src="js/physics.js?v=20261227e"></script>
-  <script src="js/renderer.js?v=20261227e"></script>
-  <script src="js/ui.js?v=20261227e"></script>
-  <script src="js/game.js?v=20261227e"></script>
-  <script src="js/mobile.js?v=20261227e"></script>
+  <script src="js/config.js?v=20261227f"></script>
+  <script src="js/audio.js?v=20261227f"></script>
+  <script src="js/physics.js?v=20261227f"></script>
+  <script src="js/renderer.js?v=20261227f"></script>
+  <script src="js/ui.js?v=20261227f"></script>
+  <script src="js/game.js?v=20261227f"></script>
+  <script src="js/mobile.js?v=20261227f"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
