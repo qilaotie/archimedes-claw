@@ -79,6 +79,25 @@ class GameUI {
         game.setDifficulty(btn.dataset.diff);
       });
     });
+
+    // 换皮肤按钮（标题页 + 暂停菜单联动，并记住本地选择）
+    const applySkinUI = (skinId) => {
+      game.setSkin(skinId);
+      document.querySelectorAll('.skin-btn').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.skin === game.skin);
+      });
+    };
+    try {
+      const savedSkin = localStorage.getItem('ac_skin');
+      if (savedSkin === 'pottery') applySkinUI('pottery');
+    } catch (_) {}
+    document.querySelectorAll('.skin-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AC.sound.unlock();
+        applySkinUI(btn.dataset.skin);
+        AC.sound.playSweetSpot();
+      });
+    });
     const hellToggle = document.getElementById('toggle-hell');
     if (hellToggle) {
       hellToggle.addEventListener('change', () => {
