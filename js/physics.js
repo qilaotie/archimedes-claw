@@ -226,6 +226,13 @@ class PhysicsWorld {
         ship.vx *= 0.58;
         ship.angVel *= 0.2;
         ship.peakY = targetFloatY;
+        // 双海模式下按实际落水侧更新航向，防止把右边船甩到左边后被瞬移回右边
+        if (ship.dualSea) {
+          ship.dir = ship.x < AC.CONFIG.DUAL_CRANE_PIVOT_X ? 1 : -1;
+          if (ship.isSapper) {
+            ship.preferredRange = ship.dir === -1 ? (920 + Math.random() * 210) : (150 + Math.random() * 210);
+          }
+        }
       }
     } else if (submerge > -6) {
       // 在海面上受到浮力与海浪摇晃
@@ -283,15 +290,22 @@ class PhysicsWorld {
           callbacks.onEjectOutOfSea(ship);
         }
       }
-      // 未被抛高时防止穿过中央城墙
+      // 未被抛高时按船体实际所处海面侧做中央城墙碰撞，并同步航向（绝不跨墙瞬移）
       if (!ship.thrown) {
-        const dir = ship.dir || -1;
-        if (dir === -1 && ship.x < AC.CONFIG.DUAL_WALL_RIGHT_X + ship.width * 0.48) {
-          ship.x = AC.CONFIG.DUAL_WALL_RIGHT_X + ship.width * 0.48;
-          ship.vx = Math.max(0, ship.vx);
-        } else if (dir === 1 && ship.x > AC.CONFIG.DUAL_WALL_LEFT_X - ship.width * 0.48) {
-          ship.x = AC.CONFIG.DUAL_WALL_LEFT_X - ship.width * 0.48;
-          ship.vx = Math.min(0, ship.vx);
+        const hw = ship.width * 0.48;
+        const midX = AC.CONFIG.DUAL_CRANE_PIVOT_X;
+        if (ship.x < midX) {
+          ship.dir = 1;
+          if (ship.x > AC.CONFIG.DUAL_WALL_LEFT_X - hw) {
+            ship.x = AC.CONFIG.DUAL_WALL_LEFT_X - hw;
+            ship.vx = Math.min(0, ship.vx);
+          }
+        } else {
+          ship.dir = -1;
+          if (ship.x < AC.CONFIG.DUAL_WALL_RIGHT_X + hw) {
+            ship.x = AC.CONFIG.DUAL_WALL_RIGHT_X + hw;
+            ship.vx = Math.max(0, ship.vx);
+          }
         }
       }
     } else {
