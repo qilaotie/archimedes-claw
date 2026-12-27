@@ -42,6 +42,7 @@ class Game {
     // 给少量初始资源，让第一波结束后就能立刻体验锻造爽感
     this.resources = { wood: 20, iron: 15, ingenuity: 10 };
     this.upgrades = {};
+    this.cityModules = {}; // 主城各模块等级
 
     // 主动技能冷却
     this.mirrorCooldown = 0;
@@ -250,6 +251,7 @@ class Game {
         eureka: this.eureka,
         resources: { ...this.resources },
         upgrades: { ...this.upgrades },
+        cityModules: { ...this.cityModules },
         turrets: this.turrets.map((t) => ({
           id: t.id,
           built: t.built,
@@ -295,6 +297,7 @@ class Game {
     this.eureka = data.eureka || 0;
     if (data.resources) this.resources = { ...this.resources, ...data.resources };
     if (data.upgrades) this.upgrades = { ...data.upgrades };
+    if (data.cityModules) this.cityModules = { ...data.cityModules };
     if (Array.isArray(data.turrets)) {
       data.turrets.forEach((st) => {
         const target = this.turrets[st.id];
@@ -400,9 +403,73 @@ class Game {
     this.ui.updateWaveBanner(`第 ${waveNum} / ${AC.CONFIG.MAX_WAVES} 波 · ${waveDef.title}（${diff.name}）`);
   }
 
+  getCityLv(modId) {
+    return this.cityModules ? (this.cityModules[modId] || 0) : 0;
+  }
+
+  getCityModuleCost(modDef, lv) {
+    const base = modDef.cost ? modDef.cost(lv) : null;
+    return this.hellMode ? this.scaleCost(base, AC.CONFIG.HELL_MOD.upgradeCostMult * 0.85) : base;
+  }
+
+  isPointOnCitadel(x, y) {
+    if (y < AC.CONFIG.TOWER_TOP_Y - 22 || y > AC.CONFIG.WORLD_H) return false;
+    if (this.isDualSea()) {
+      return x >= AC.CONFIG.DUAL_WALL_LEFT_X && x <= AC.CONFIG.DUAL_WALL_RIGHT_X;
+    }
+    return x >= 0 && x <= AC.CONFIG.WALL_RIGHT_X;
+  }
+
+  openCitadel() {
+    if (this.mode !== 'playing') return;
+    this.mode = 'citadel';
+    this.pointer.down = false;
+    this.ui.showCitadelModal(this);
+  }
+
+  closeCitadel() {
+    if (this.mode !== 'citadel') return;
+    this.mode = 'playing';
+    this.ui.hideCitadelModal();
+    this.saveGame(true);
+  }
+
+  upgradeCityModule(modId) {
+    const def = AC.CONFIG.CITY_MODULES.find((m) => m.id === modId);
+    if (!def) return;
+    const lv = this.getCityLv(modId);
+    if (lv >= def.maxLevel) {
+      this.ui.showToast(`${def.name}已达满级！`, 1.8);
+      return;
+    }
+    const cost = this.getCityModuleCost(def, lv);
+    if (!this.canAfford(cost)) {
+      this.ui.showToast('资源不足，无法升级该主城模块！', 2.0);
+      return;
+    }
+    this.spendResources(cost);
+    this.cityModules[modId] = lv + 1;
+    AC.sound.playUpgrade();
+
+    if (modId === 'masonry') {
+      this.wallMaxHp += 25;
+      this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 25);
+    } else if (modId === 'armory') {
+      for (const t of this.turrets) {
+        t.maxHp += 20;
+        if (t.built && !t.destroyed) t.hp = t.maxHp;
+      }
+    }
+
+    this.ui.showToast(`🏛️ ${def.name} 升至 Lv.${lv + 1}！`, 2.2);
+    this.ui.showCitadelModal(this);
+    this.ui.updateHUD(this);
+  }
+
   getMaxTension() {
     const lv = this.upgrades.tempered_chain || 0;
-    return AC.CONFIG.BASE_MAX_TENSION * (1 + lv * 0.4);
+    const winchLv = this.getCityLv('winch');
+    return AC.CONFIG.BASE_MAX_TENSION * (1 + lv * 0.4 + winchLv * 0.15);
   }
 
   getGrabRadius() {
@@ -421,8 +488,9 @@ class Game {
 
   getHoistSpeed() {
     const lv = this.upgrades.counterweight || 0;
+    const winchLv = this.getCityLv('winch');
     const eurekaMult = this.eurekaTimer > 0 ? 1.9 : 1.0;
-    return 155 * (1 + lv * 0.35) * eurekaMult;
+    return 155 * (1 + lv * 0.35 + winchLv * 0.15) * eurekaMult;
   }
 
   getFlingMultiplier() {
@@ -432,7 +500,8 @@ class Game {
 
   addEureka(amount) {
     if (this.eurekaTimer > 0) return;
-    const scaled = amount * (this.hellMode ? AC.CONFIG.HELL_MOD.eurekaGainMult : 1.0);
+    const acadMult = 1 + this.getCityLv('academy') * 0.18;
+    const scaled = amount * acadMult * (this.hellMode ? AC.CONFIG.HELL_MOD.eurekaGainMult : 1.0);
     const wasReady = this.eureka >= 100;
     this.eureka = Math.min(100, this.eureka + scaled);
     if (!wasReady && this.eureka >= 100) {
@@ -672,6 +741,12 @@ class Game {
         return;
       }
 
+      // 单击主城石墙（空爪状态下）：进入主城模块升级界面
+      if (e.button === 0 && this.crane.state === 'idle' && this.isPointOnCitadel(pt.x, pt.y)) {
+        this.openCitadel();
+        return;
+      }
+
       this.pointer.down = true;
       this.handlePrimaryPress();
     });
@@ -696,6 +771,7 @@ class Game {
 
       if (this.mode !== 'playing') {
         if (code === 'Escape' && this.mode === 'paused') this.togglePause();
+        else if (code === 'Escape' && this.mode === 'citadel') this.closeCitadel();
         return;
       }
 
@@ -826,7 +902,8 @@ class Game {
       return;
     }
 
-    this.springCooldown = Math.max(3.2, this.springMaxCooldown - (lv - 1) * 1.1);
+    const acadCdMult = Math.max(0.5, 1 - this.getCityLv('academy') * 0.10);
+    this.springCooldown = Math.max(2.6, (this.springMaxCooldown - (lv - 1) * 1.1) * acadCdMult);
     const speed = 820 * (1 + (lv - 1) * 0.25);
 
     for (const s of this.crane.hookedShips) {
@@ -868,7 +945,8 @@ class Game {
     const target = candidates[0];
 
     if (!freeAuto) {
-      this.mirrorCooldown = Math.max(4.0, this.mirrorMaxCooldown - (lv - 1) * 1.4);
+      const acadCdMult = Math.max(0.5, 1 - this.getCityLv('academy') * 0.10);
+      this.mirrorCooldown = Math.max(3.0, (this.mirrorMaxCooldown - (lv - 1) * 1.4) * acadCdMult);
     }
     this.mirrorBeam = {
       x1: this.isDualSea() ? AC.CONFIG.DUAL_CRANE_PIVOT_X : 112,
@@ -880,7 +958,7 @@ class Game {
     };
 
     const effLv = Math.max(1, lv);
-    const dmg = 34 + (effLv - 1) * 24;
+    const dmg = (34 + (effLv - 1) * 24) * (1 + this.getCityLv('academy') * 0.15);
     target.burnTimer = Math.max(target.burnTimer, 6.5 + effLv * 1.5);
     target.sailBurned = true;
     if (target.hasTower && !target.armorBroken) {
@@ -1092,11 +1170,18 @@ class Game {
       if (!this.waveClearing) {
         this.waveClearing = true;
         this.waveClearDelay = 1.3;
-        // 自动回收海面所有剩余漂浮战利品
+        // 自动回收海面所有剩余漂浮战利品 + 港口贸易所每波税收
         for (const l of this.loots) {
           this.resources[l.kind] = (this.resources[l.kind] || 0) + l.amount;
         }
         this.loots = [];
+        const treasLv = this.getCityLv('treasury');
+        if (treasLv > 0) {
+          this.resources.wood += treasLv * 12;
+          this.resources.iron += treasLv * 9;
+          this.resources.ingenuity += treasLv * 8;
+          this.addFloatingText(AC.CONFIG.WORLD_W * 0.56, 305, `主城税收 +${treasLv * 12}木/+${treasLv * 9}铁/+${treasLv * 8}灵`, '#a9e34b', 20);
+        }
         AC.sound.playWaveClear();
         this.addFloatingText(AC.CONFIG.WORLD_W * 0.56, 260, `第 ${this.wave} 波击退!`, '#ffe89e', 34);
       } else {
@@ -1454,7 +1539,8 @@ class Game {
         }
         if (s.wallDps > 0) {
           const effDps = s.hasLadder && s.ladderBroken ? s.wallDps * 0.25 : s.wallDps;
-          this.wallHp = Math.max(0, this.wallHp - effDps * dt);
+          const masonryMult = Math.max(0.55, 1 - this.getCityLv('masonry') * 0.08);
+          this.wallHp = Math.max(0, this.wallHp - effDps * masonryMult * dt);
           const aliveTurrets = this.turrets.filter((t) => t.built && !t.destroyed);
           if (aliveTurrets.length > 0) {
             const targetT = aliveTurrets[0];
@@ -1763,7 +1849,7 @@ class Game {
       const leadX = target.x + (target.vx || 0) * flightT * (isOnager ? 0.42 : 0.25);
       const vx = (leadX - sx) / flightT;
       const vy = (target.y - sy - 0.5 * g * flightT * flightT) / flightT;
-      const turretScale = this.hellMode ? AC.CONFIG.HELL_MOD.turretDmgMult : 1.0;
+      const turretScale = (this.hellMode ? AC.CONFIG.HELL_MOD.turretDmgMult : 1.0) * (1 + this.getCityLv('armory') * 0.18);
 
       this.friendlyProjectiles.push({
         kind: t.kind,
@@ -1779,7 +1865,7 @@ class Game {
       });
 
       t.recoil = 8;
-      t.timer = t.fireCooldown / (1 + (t.level - 1) * 0.16);
+      t.timer = t.fireCooldown / (1 + (t.level - 1) * 0.16 + this.getCityLv('armory') * 0.12);
       AC.sound.playDrop();
     }
   }
@@ -1880,8 +1966,8 @@ class Game {
     this.score += ship.score * bonusMult;
     this.addEureka(ship.hasTower ? 18 : 10);
 
-    // 爆出可捞漂浮战利品（地狱模式掉落更紧缺）
-    const lootScale = this.hellMode ? AC.CONFIG.HELL_MOD.lootMult : 1.0;
+    // 爆出可捞漂浮战利品（港口贸易所可提高掉落）
+    const lootScale = (this.hellMode ? AC.CONFIG.HELL_MOD.lootMult : 1.0) * (1 + this.getCityLv('treasury') * 0.18);
     this._spawnLootDrop(ship.x, ship.y, {
       wood: Math.max(4, Math.round(ship.loot.wood * bonusMult * lootScale)),
       iron: Math.max(2, Math.round(ship.loot.iron * bonusMult * lootScale)),
