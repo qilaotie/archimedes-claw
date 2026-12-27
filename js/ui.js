@@ -39,8 +39,14 @@ class GameUI {
       upgradeOverlay: document.getElementById('overlay-upgrade'),
       upgradeCards: document.getElementById('upgrade-cards'),
       citadelOverlay: document.getElementById('overlay-citadel'),
+      citadelCanvas: document.getElementById('citadel-canvas'),
       citadelRes: document.getElementById('citadel-res'),
-      citadelGrid: document.getElementById('citadel-grid'),
+      inspIcon: document.getElementById('insp-icon'),
+      inspName: document.getElementById('insp-name'),
+      inspPips: document.getElementById('insp-pips'),
+      inspDesc: document.getElementById('insp-desc'),
+      inspCost: document.getElementById('insp-cost'),
+      btnInspUpgrade: document.getElementById('btn-insp-upgrade'),
       btnCitadelClose: document.getElementById('btn-citadel-close'),
       btnCitadelRepair: document.getElementById('btn-citadel-repair'),
       pauseOverlay: document.getElementById('overlay-pause'),
@@ -67,6 +73,17 @@ class GameUI {
     }
     if (this.el.btnCitadelClose) {
       this.el.btnCitadelClose.addEventListener('click', () => game.closeCitadel());
+    }
+    if (this.el.btnInspUpgrade) {
+      this.el.btnInspUpgrade.addEventListener('click', () => {
+        if (!this.citadelView) return;
+        const id = this.citadelView.selectedId;
+        const beforeLv = game.getCityLv(id);
+        game.upgradeCityModule(id);
+        if (game.getCityLv(id) > beforeLv) {
+          this.citadelView.spawnUpgradeBurst(id);
+        }
+      });
     }
     if (this.el.btnCitadelRepair) {
       this.el.btnCitadelRepair.addEventListener('click', () => {
@@ -227,11 +244,37 @@ class GameUI {
   }
 
   hideCitadelModal() {
+    if (this.citadelView) this.citadelView.close();
     if (this.el.citadelOverlay) this.el.citadelOverlay.classList.add('hidden');
   }
 
+  _renderCitadelInspector(game, modId) {
+    const m = AC.CONFIG.CITY_MODULES.find((x) => x.id === modId) || AC.CONFIG.CITY_MODULES[0];
+    if (!m) return;
+    const lv = game.getCityLv(m.id);
+    const isMax = lv >= m.maxLevel;
+    const cost = isMax ? null : game.getCityModuleCost(m, lv);
+    const affordable = !isMax && game.canAfford(cost);
+
+    if (this.el.inspIcon) this.el.inspIcon.textContent = m.icon;
+    if (this.el.inspName) this.el.inspName.textContent = m.name;
+    if (this.el.inspPips) {
+      const pips = Array.from({ length: m.maxLevel }, (_, idx) => `<span class="pip ${idx < lv ? 'on' : ''}"></span>`).join('');
+      this.el.inspPips.innerHTML = `${pips} <em>Lv.${lv}/${m.maxLevel}</em>`;
+    }
+    if (this.el.inspDesc) this.el.inspDesc.textContent = m.desc(lv);
+    if (this.el.inspCost) {
+      this.el.inspCost.className = `card-cost ${isMax || affordable ? 'ok' : 'short'}`;
+      this.el.inspCost.textContent = isMax ? '已达最高等级' : `${this._formatCost(cost)}${affordable ? '' : '（资源不足）'}`;
+    }
+    if (this.el.btnInspUpgrade) {
+      this.el.btnInspUpgrade.disabled = isMax || !affordable;
+      this.el.btnInspUpgrade.textContent = isMax ? '已满级' : '扩建升级';
+    }
+  }
+
   showCitadelModal(game) {
-    if (!this.el.citadelOverlay || !this.el.citadelGrid) return;
+    if (!this.el.citadelOverlay) return;
     this.el.citadelOverlay.classList.remove('hidden');
     if (this.el.citadelRes) {
       this.el.citadelRes.innerHTML = `
@@ -245,33 +288,15 @@ class GameUI {
       this.el.btnCitadelRepair.disabled = game.resources.wood < 20 || game.wallHp >= game.wallMaxHp;
     }
 
-    this.el.citadelGrid.innerHTML = '';
-    for (const m of AC.CONFIG.CITY_MODULES) {
-      const lv = game.getCityLv(m.id);
-      const isMax = lv >= m.maxLevel;
-      const cost = isMax ? null : game.getCityModuleCost(m, lv);
-      const affordable = !isMax && game.canAfford(cost);
-
-      const card = document.createElement('button');
-      card.className = `citadel-card ${isMax ? 'maxed' : (affordable ? '' : 'cannot-afford')}`;
-      const pips = Array.from({ length: m.maxLevel }, (_, idx) => `<span class="pip ${idx < lv ? 'on' : ''}"></span>`).join('');
-      card.innerHTML = `
-        <div class="citadel-head">
-          <span class="citadel-icon">${m.icon}</span>
-          <div>
-            <div class="citadel-name">${m.name}</div>
-            <div class="citadel-pips">${pips} <em>Lv.${lv}/${m.maxLevel}</em></div>
-          </div>
-        </div>
-        <div class="citadel-desc">${m.desc(lv)}</div>
-        <div class="card-cost ${isMax ? 'ok' : (affordable ? 'ok' : 'short')}">
-          ${isMax ? '已满级' : `${this._formatCost(cost)}${affordable ? '' : '（不足）'}`}
-        </div>
-      `;
-      card.addEventListener('click', () => {
-        if (!isMax) game.upgradeCityModule(m.id);
-      });
-      this.el.citadelGrid.appendChild(card);
+    if (!this.citadelView && this.el.citadelCanvas && AC.CitadelView) {
+      this.citadelView = new AC.CitadelView(this.el.citadelCanvas, game);
+    }
+    if (this.citadelView) {
+      if (!this.citadelView.active) {
+        this.citadelView.open((id) => this._renderCitadelInspector(game, id));
+      } else {
+        this._renderCitadelInspector(game, this.citadelView.selectedId);
+      }
     }
   }
 
