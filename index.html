@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=20261228c" />
+  <link rel="stylesheet" href="css/style.css?v=20261228d" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -134,16 +134,37 @@
     </div>
   </section>
 
-  <!-- 叙拉古主城模块升级面板（单击主城城墙进入） -->
-  <section id="overlay-citadel" class="overlay hidden">
-    <div class="panel citadel-panel">
-      <h2 style="font-size:28px;color:#ffe08a;">🏛️ 叙拉古主城 · 城防与工坊模块升级</h2>
-      <p style="font-size:13px;color:#d6bd8e;margin-top:4px;">战局已自动暂停 · 消耗资源永久强化主城各核心设施</p>
-      <div id="citadel-res" class="workshop-res"></div>
-      <div id="citadel-grid" class="citadel-grid"></div>
-      <div class="modal-actions-row" style="margin-top:16px;">
-        <button id="btn-citadel-repair" class="secondary-btn">🪵 快速修墙（20木 → +18）</button>
-        <button id="btn-citadel-close" class="cta-btn">返回战场</button>
+  <!-- 帝国时代3风格：可交互叙拉古实景主城（单击城墙进入） -->
+  <section id="overlay-citadel" class="overlay citadel-overlay hidden">
+    <div class="citadel-shell">
+      <div class="citadel-topbar">
+        <div class="citadel-title">🏛️ 叙拉古主城 <small>点击城中建筑查看并扩建升级</small></div>
+        <div id="citadel-res" class="workshop-res" style="margin:0;"></div>
+        <div class="citadel-top-btns">
+          <button id="btn-citadel-repair" class="secondary-btn" style="padding:6px 14px;font-size:13px;">🪵 修墙 (20木)</button>
+          <button id="btn-citadel-close" class="cta-btn" style="padding:6px 20px;font-size:14px;">返回战场</button>
+        </div>
+      </div>
+
+      <div class="citadel-stage">
+        <canvas id="citadel-canvas" width="1000" height="560"></canvas>
+      </div>
+
+      <div id="citadel-inspector" class="citadel-inspector">
+        <div class="insp-left">
+          <span id="insp-icon" class="insp-icon">🏰</span>
+          <div>
+            <div class="insp-name-row">
+              <strong id="insp-name">石砌城防</strong>
+              <span id="insp-pips" class="citadel-pips"></span>
+            </div>
+            <div id="insp-desc" class="insp-desc">点击上方主城建筑进行扩建。</div>
+          </div>
+        </div>
+        <div class="insp-right">
+          <div id="insp-cost" class="card-cost ok">24木 + 8铁</div>
+          <button id="btn-insp-upgrade" class="cta-btn" style="padding:9px 26px;font-size:15px;">扩建升级</button>
+        </div>
       </div>
     </div>
   </section>
@@ -178,12 +199,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228c"></script>
-  <script src="js/audio.js?v=20261228c"></script>
-  <script src="js/physics.js?v=20261228c"></script>
-  <script src="js/renderer.js?v=20261228c"></script>
-  <script src="js/ui.js?v=20261228c"></script>
-  <script src="js/game.js?v=20261228c"></script>
+  <script src="js/config.js?v=20261228d"></script>
+  <script src="js/audio.js?v=20261228d"></script>
+  <script src="js/physics.js?v=20261228d"></script>
+  <script src="js/renderer.js?v=20261228d"></script>
+  <script src="js/citadel.js?v=20261228d"></script>
+  <script src="js/ui.js?v=20261228d"></script>
+  <script src="js/game.js?v=20261228d"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
