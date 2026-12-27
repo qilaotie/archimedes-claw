@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>阿基米德之爪 · 移动版</title>
+  <link rel="stylesheet" href="css/mobile.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 顶部紧凑 HUD -->
+  <header id="hud-top">
+    <div class="hud-group">
+      <div class="res-pill">🪵<span id="res-wood">0</span></div>
+      <div class="res-pill">⛓️<span id="res-iron">0</span></div>
+      <div class="res-pill">💡<span id="res-ingenuity">0</span></div>
+      <div class="res-pill">🏆<span id="res-score">0</span></div>
+    </div>
+
+    <div class="hud-group">
+      <div id="wave-label">第 1 / 12 波</div>
+    </div>
+
+    <div class="hud-group">
+      <div class="wall-box">
+        <div class="wall-track"><div id="wall-hp-fill"></div></div>
+        <span id="wall-hp-text">100/100</span>
+      </div>
+      <button id="btn-mute" class="icon-btn">🔊</button>
+      <button id="btn-pause" class="icon-btn">⏸</button>
+    </div>
+  </header>
+
+  <!-- 张力条（居中靠上，不遮挡海面） -->
+  <div id="mobile-tension">
+    <div id="tension-wrap">
+      <div class="tension-head">
+        <span id="tension-text">张力 0 / 100</span>
+        <span id="sweet-hint" style="color:#ffd875;">甜区连按2次过载</span>
+      </div>
+      <div class="tension-track">
+        <div class="tension-sweet-zone"></div>
+        <div id="tension-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="portrait-hint">横屏体验更佳 ↻</div>
+
+  <!-- 左下角：炮塔与黑科技技能 -->
+  <div id="mob-skills">
+    <button id="btn-turret-0" class="skill-btn">
+      <span class="skill-name">🏹 床弩</span>
+      <span class="skill-sub" id="turret-0-sub">Lv.1</span>
+    </button>
+    <button id="btn-turret-1" class="skill-btn">
+      <span class="skill-name">🪨 投石</span>
+      <span class="skill-sub" id="turret-1-sub">未建造</span>
+    </button>
+    <button id="btn-repair" class="skill-btn">
+      <span class="skill-name">🪵 修墙</span>
+      <span class="skill-sub">20木</span>
+    </button>
+    <button id="btn-mirror" class="skill-btn" disabled>
+      <span class="skill-name">🔆 铜镜</span>
+      <span class="skill-sub" id="mirror-sub">未安装</span>
+    </button>
+    <button id="btn-spring" class="skill-btn" disabled>
+      <span class="skill-name">⚡ 弹簧</span>
+      <span class="skill-sub" id="spring-sub">未安装</span>
+    </button>
+    <button id="btn-eureka" class="skill-btn eureka-btn" disabled>
+      <span class="skill-name">💡 尤里卡</span>
+      <span class="skill-sub" id="eureka-sub">0%</span>
+    </button>
+  </div>
+
+  <!-- 右下角：大拇指主动作区 -->
+  <div id="mob-actions">
+    <button id="btn-release" class="action-circle">
+      <span class="skill-name">甩出</span>
+      <span class="skill-sub" style="font-size:9.5px;">处决</span>
+    </button>
+    <button id="btn-mob-primary" class="action-circle">
+      <span id="mob-primary-label">抛爪</span>
+      <span class="sub" id="mob-primary-sub">点击下钩</span>
+    </button>
+  </div>
+
+  <!-- 标题弹窗 -->
+  <section id="overlay-title" class="overlay">
+    <div class="panel">
+      <h1 class="game-title">阿基米德之爪</h1>
+      <p class="game-subtitle">移动触控版 · 叙拉古保卫战</p>
+      <div class="mob-tips">
+        • <strong>手指在海面拖动</strong>：铁爪跟着焦点走，轻松瞄准战舰/油桶/战利品<br />
+        • <strong>右下大圆键</strong>：空爪点击<strong>抛爪</strong>；勾住后<strong>按住起吊</strong>，金色甜区连按2次触发<strong>过载重甩</strong><br />
+        • <strong>左键技能区</strong>：建造/修理<strong>床弩与投石机</strong>、耗木修墙、释放铜镜/弹簧/尤里卡
+      </div>
+      <div class="diff-selector">
+        <button class="diff-btn" data-diff="easy">简单模式<span>原版轻松节奏</span></button>
+        <button class="diff-btn selected" data-diff="normal">正常模式<span>舰队更密 · 集火炮塔</span></button>
+      </div>
+      <button id="btn-start" class="cta-btn">守卫叙拉古</button><br />
+      <a class="link-desktop" href="index.html?desktop=1">切换到电脑版</a>
+    </div>
+  </section>
+
+  <!-- 波次间工坊 -->
+  <section id="overlay-upgrade" class="overlay hidden">
+    <div class="panel">
+      <h2 style="font-size:20px;color:#ffe08a;">阿基米德工坊 · 选择强化</h2>
+      <div id="workshop-res" class="workshop-res"></div>
+      <div id="upgrade-cards" class="cards-row"></div>
+      <button id="btn-salvage" class="salvage-btn">跳过并免费打捞（+16木/+12铁/+10灵感/+10城墙）</button>
+    </div>
+  </section>
+
+  <!-- 暂停 -->
+  <section id="overlay-pause" class="overlay hidden">
+    <div class="panel" style="max-width:340px;">
+      <h2 style="font-size:24px;color:#ffe08a;margin-bottom:14px;">战局暂停</h2>
+      <button id="btn-resume" class="cta-btn">继续战斗</button>
+    </div>
+  </section>
+
+  <!-- 结算 -->
+  <section id="overlay-end" class="overlay hidden">
+    <div class="panel">
+      <h2 id="end-title" style="font-size:26px;margin-bottom:6px;">叙拉古获胜！</h2>
+      <p id="end-subtitle" style="font-size:12.5px;color:#e5d2ad;line-height:1.5;"></p>
+      <div id="end-stats" class="stats-grid"></div>
+      <button id="btn-restart" class="cta-btn">再战一次</button>
+    </div>
+  </section>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mobile.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById('game-canvas');
+      const ui = new AC.GameUI();
+      const game = new AC.Game(canvas, ui);
+      ui.bindGame(game);
+      AC.setupMobileControls(game, canvas);
+      game.start();
+    })();
+  </script>
+</body>
+</html>
