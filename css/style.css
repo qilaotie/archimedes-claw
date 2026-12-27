@@ -464,6 +464,65 @@ html, body {
   color: #201307;
 }
 
+/* 皮肤切换器 */
+.skin-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.skin-label {
+  font-size: 13px;
+  color: #e2c794;
+  font-weight: 700;
+}
+
+.skin-btn {
+  background: rgba(34, 24, 15, 0.85);
+  border: 1.5px solid #9c793e;
+  color: #e6d1a4;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.skin-btn.selected {
+  background: linear-gradient(180deg, #c96d3b, #8c3f1c);
+  border-color: #f4c08a;
+  color: #fff3de;
+  box-shadow: 0 0 12px rgba(217, 122, 70, 0.5);
+}
+
+/* 古希腊黑绘陶瓶 UI 皮肤覆写 */
+body.skin-pottery .hud-group,
+body.skin-pottery #hud-bottom,
+body.skin-pottery .panel,
+body.skin-pottery .upgrade-card {
+  background: linear-gradient(180deg, rgba(24, 19, 16, 0.94), rgba(14, 11, 9, 0.97));
+  border-color: #d97c46;
+}
+
+body.skin-pottery .skill-btn {
+  background: linear-gradient(180deg, #241c17, #15100d);
+  border-color: #d97c46;
+}
+
+body.skin-pottery .cta-btn {
+  background: linear-gradient(180deg, #d97c46, #9e4820);
+  color: #16110e;
+  border-color: #f5c396;
+}
+
+body.skin-pottery .game-title,
+body.skin-pottery #wave-label {
+  color: #f2a86e;
+}
+
 .skill-name {
   font-size: 13px;
   font-weight: 700;
