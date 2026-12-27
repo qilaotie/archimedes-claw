@@ -74,10 +74,12 @@ class GameUI {
         game.setDifficulty(btn.dataset.diff);
       });
     });
-    this.el.btnRelease.addEventListener('click', () => {
-      AC.sound.unlock();
-      game.releaseOrExecute();
-    });
+    if (this.el.btnRelease) {
+      this.el.btnRelease.addEventListener('click', () => {
+        AC.sound.unlock();
+        game.releaseOrExecute();
+      });
+    }
     this.el.btnMirror.addEventListener('click', () => {
       AC.sound.unlock();
       game.triggerMirrorBeam();
@@ -207,11 +209,16 @@ class GameUI {
       : game.springCooldown > 0 ? `${game.springCooldown.toFixed(1)}s` : `Lv.${springLv} 就绪`;
 
     // 松爪/处决按钮状态
-    const hasShip = game.crane.hookedShips.length > 0;
-    this.el.btnRelease.classList.toggle('active', hasShip);
-    this.el.btnRelease.querySelector('.skill-name').textContent = game.sweetCharge >= 2
-      ? '过载重甩!'
-      : hasShip ? '处决 / 甩出' : '收回铁爪';
+    if (this.el.btnRelease) {
+      const hasShip = game.crane.hookedShips.length > 0;
+      this.el.btnRelease.classList.toggle('active', hasShip);
+      const nameEl = this.el.btnRelease.querySelector('.skill-name');
+      if (nameEl) {
+        nameEl.textContent = game.sweetCharge >= 2
+          ? '过载重甩!'
+          : hasShip ? '处决 / 甩出' : '收回铁爪';
+      }
+    }
   }
 
   showUpgradeModal(game) {
