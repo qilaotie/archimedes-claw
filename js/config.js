@@ -36,6 +36,65 @@ AC.CONFIG = {
   WALL_MAX_HP: 100,
   MAX_WAVES: 12,
 
+  // 难度预设（easy = 之前的轻松节奏，normal = 更高压的围城体验）
+  DIFFICULTY: {
+    easy: {
+      id: 'easy',
+      name: '简单',
+      desc: '轻松体验（原版节奏）',
+      spawnDelayMult: 1.0,
+      enemyHpMult: 1.0,
+      enemySpeedMult: 1.0,
+      enemyDpsMult: 1.0,
+      sapperFireMult: 1.0,
+      tensionMult: 1.0,
+      extraSkiffEvery: 0, // 不额外刷船
+    },
+    normal: {
+      id: 'normal',
+      name: '正常',
+      desc: '舰队更密、攻击更猛、会集火炮塔',
+      spawnDelayMult: 0.72,
+      enemyHpMult: 1.28,
+      enemySpeedMult: 1.24,
+      enemyDpsMult: 1.45,
+      sapperFireMult: 0.72,
+      tensionMult: 1.18,
+      extraSkiffEvery: 2, // 每波第 2 波起额外增派护航小艇/云梯
+    },
+  },
+
+  // 城墙固定炮塔槽位
+  TURRET_SLOTS: [
+    {
+      id: 0,
+      kind: 'ballista',
+      name: '床弩',
+      x: 214,
+      y: 300,
+      maxHp: 60,
+      fireCooldown: 1.65,
+      damage: 19,
+      range: 880,
+      buildCost: { wood: 22, iron: 12 },
+      keyHint: '1',
+    },
+    {
+      id: 1,
+      kind: 'onager',
+      name: '投石机',
+      x: 146,
+      y: 300,
+      maxHp: 75,
+      fireCooldown: 3.1,
+      damage: 34,
+      splashRadius: 96,
+      range: 920,
+      buildCost: { wood: 30, iron: 18 },
+      keyHint: '2',
+    },
+  ],
+
   // 张力系统
   BASE_MAX_TENSION: 100,
   SNAP_COOLDOWN: 2.1,
