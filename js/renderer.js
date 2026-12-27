@@ -527,6 +527,9 @@ class GameRenderer {
 
     // 聚光铜镜阵（位于高塔左侧平台）
     this._drawBronzeMirrorStand(ctx, game, t);
+
+    // 主城可点击铭牌提示（悬停时高亮）
+    this._drawCitadelBadge(ctx, game, 128, topY + 62);
   }
 
   _drawDualSeawall(ctx, game, t) {
@@ -614,6 +617,31 @@ class GameRenderer {
 
     // 中央铜镜阵
     this._drawBronzeMirrorStand(ctx, game, t);
+
+    // 中央主城可点击铭牌提示
+    this._drawCitadelBadge(ctx, game, (lx + rx) * 0.5, topY + 58);
+  }
+
+  _drawCitadelBadge(ctx, game, bx, by) {
+    if (game.mode !== 'playing') return;
+    const hovered = game.pointer && game.isPointOnCitadel && game.isPointOnCitadel(game.pointer.x, game.pointer.y);
+    const totalLv = Object.values(game.cityModules || {}).reduce((a, b) => a + b, 0);
+    ctx.save();
+    const w = 112;
+    const h = 28;
+    ctx.fillStyle = hovered
+      ? (this.pottery ? 'rgba(217, 124, 70, 0.92)' : 'rgba(217, 159, 60, 0.92)')
+      : (this.pottery ? 'rgba(22, 16, 13, 0.82)' : 'rgba(42, 28, 16, 0.78)');
+    ctx.strokeStyle = hovered ? '#fff0b3' : (this.pottery ? '#d97c46' : '#c69a4b');
+    ctx.lineWidth = hovered ? 2.2 : 1.5;
+    ctx.fillRect(bx - w * 0.5, by - h * 0.5, w, h);
+    ctx.strokeRect(bx - w * 0.5, by - h * 0.5, w, h);
+    ctx.fillStyle = hovered ? '#1b1108' : '#ffe8ad';
+    ctx.font = 'bold 12px "Noto Serif SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(totalLv > 0 ? `🏛️ 主城 Lv.${totalLv}` : '🏛️ 点此进主城', bx, by + 1);
+    ctx.restore();
   }
 
   _drawBronzeMirrorStand(ctx, game, t) {
