@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261227h" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261227i" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -29,8 +29,7 @@
         <span id="wall-hp-text">100/100</span>
       </div>
       <button id="btn-mute" class="icon-btn">🔊</button>
-      <button id="btn-pause" class="icon-btn">⏸</button>
-      <button class="icon-btn btn-to-menu" title="主菜单">🏠</button>
+      <button id="btn-pause" class="icon-btn" title="菜单 / 暂停">☰</button>
     </div>
   </header>
 
@@ -124,14 +123,14 @@
     </div>
   </section>
 
-  <!-- 暂停 -->
+  <!-- 暂停与主菜单合二为一 -->
   <section id="overlay-pause" class="overlay hidden">
     <div class="panel" style="max-width:340px;">
-      <h2 style="font-size:24px;color:#ffe08a;margin-bottom:14px;">战局暂停</h2>
+      <h2 style="font-size:24px;color:#ffe08a;margin-bottom:14px;">菜单 / 已暂停</h2>
       <div class="modal-actions">
         <button id="btn-resume" class="cta-btn">继续战斗</button>
         <button id="btn-pause-restart" class="secondary-btn">重开本局</button>
-        <button class="secondary-btn btn-to-menu">返回主菜单</button>
+        <button class="secondary-btn btn-to-menu">切换模式（回标题页）</button>
       </div>
     </div>
   </section>
@@ -149,13 +148,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227h"></script>
-  <script src="js/audio.js?v=20261227h"></script>
-  <script src="js/physics.js?v=20261227h"></script>
-  <script src="js/renderer.js?v=20261227h"></script>
-  <script src="js/ui.js?v=20261227h"></script>
-  <script src="js/game.js?v=20261227h"></script>
-  <script src="js/mobile.js?v=20261227h"></script>
+  <script src="js/config.js?v=20261227i"></script>
+  <script src="js/audio.js?v=20261227i"></script>
+  <script src="js/physics.js?v=20261227i"></script>
+  <script src="js/renderer.js?v=20261227i"></script>
+  <script src="js/ui.js?v=20261227i"></script>
+  <script src="js/game.js?v=20261227i"></script>
+  <script src="js/mobile.js?v=20261227i"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
