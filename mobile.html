@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261227g" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261227h" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -30,6 +30,7 @@
       </div>
       <button id="btn-mute" class="icon-btn">🔊</button>
       <button id="btn-pause" class="icon-btn">⏸</button>
+      <button class="icon-btn btn-to-menu" title="主菜单">🏠</button>
     </div>
   </header>
 
@@ -127,7 +128,11 @@
   <section id="overlay-pause" class="overlay hidden">
     <div class="panel" style="max-width:340px;">
       <h2 style="font-size:24px;color:#ffe08a;margin-bottom:14px;">战局暂停</h2>
-      <button id="btn-resume" class="cta-btn">继续战斗</button>
+      <div class="modal-actions">
+        <button id="btn-resume" class="cta-btn">继续战斗</button>
+        <button id="btn-pause-restart" class="secondary-btn">重开本局</button>
+        <button class="secondary-btn btn-to-menu">返回主菜单</button>
+      </div>
     </div>
   </section>
 
@@ -137,17 +142,20 @@
       <h2 id="end-title" style="font-size:26px;margin-bottom:6px;">叙拉古获胜！</h2>
       <p id="end-subtitle" style="font-size:12.5px;color:#e5d2ad;line-height:1.5;"></p>
       <div id="end-stats" class="stats-grid"></div>
-      <button id="btn-restart" class="cta-btn">再战一次</button>
+      <div class="modal-actions-row">
+        <button id="btn-restart" class="cta-btn">再战一次</button>
+        <button class="secondary-btn btn-to-menu">返回主菜单</button>
+      </div>
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227g"></script>
-  <script src="js/audio.js?v=20261227g"></script>
-  <script src="js/physics.js?v=20261227g"></script>
-  <script src="js/renderer.js?v=20261227g"></script>
-  <script src="js/ui.js?v=20261227g"></script>
-  <script src="js/game.js?v=20261227g"></script>
-  <script src="js/mobile.js?v=20261227g"></script>
+  <script src="js/config.js?v=20261227h"></script>
+  <script src="js/audio.js?v=20261227h"></script>
+  <script src="js/physics.js?v=20261227h"></script>
+  <script src="js/renderer.js?v=20261227h"></script>
+  <script src="js/ui.js?v=20261227h"></script>
+  <script src="js/game.js?v=20261227h"></script>
+  <script src="js/mobile.js?v=20261227h"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
