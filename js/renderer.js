@@ -61,65 +61,74 @@ class GameRenderer {
 
     const t = game.physics.time;
 
-    this._drawSky(ctx, t);
-    this._drawDistantCoast(ctx, t);
-    this._drawBackSea(ctx, game.physics, t);
+    // 每个绘制层独立容错并成对 save/restore，防止单个对象异常导致城墙/吊臂/前景海浪整层消失
+    const safeDraw = (fn) => {
+      ctx.save();
+      try { fn(); } catch (e) { console.error('[Renderer]', e); }
+      ctx.restore();
+    };
+
+    safeDraw(() => this._drawSky(ctx, t));
+    safeDraw(() => this._drawDistantCoast(ctx, t));
+    safeDraw(() => this._drawBackSea(ctx, game.physics, t));
 
     // 瞄准辅助虚线（仅在瞄准空闲状态显示）
     if (game.mode === 'playing' && game.crane.state === 'idle' && game.crane.reloadTimer <= 0) {
-      this._drawAimGuide(ctx, game);
+      safeDraw(() => this._drawAimGuide(ctx, game));
     }
 
     // 远景/主体战舰
     for (let i = 0; i < game.ships.length; i++) {
-      this._drawShipTrail(ctx, game.ships[i]);
-      this._drawShip(ctx, game.ships[i], game, t);
+      safeDraw(() => {
+        this._drawShipTrail(ctx, game.ships[i]);
+        this._drawShip(ctx, game.ships[i], game, t);
+      });
     }
 
-    // 漂浮火药桶 / 补给箱
+    // 漂浮补给箱
     for (let i = 0; i < game.seaItems.length; i++) {
-      this._drawSeaItem(ctx, game.seaItems[i], t);
+      safeDraw(() => this._drawSeaItem(ctx, game.seaItems[i], t));
     }
 
     // 漂浮战利品（木/铁/灵感）
     for (let i = 0; i < game.loots.length; i++) {
-      this._drawLoot(ctx, game.loots[i], t);
+      safeDraw(() => this._drawLoot(ctx, game.loots[i], t));
     }
 
     // 前景海浪（遮住船底吃水线）
-    this._drawFrontSea(ctx, game.physics, t);
+    safeDraw(() => this._drawFrontSea(ctx, game.physics, t));
 
     // 冲击波环
-    this._drawShockwaves(ctx, game.shockwaves);
+    safeDraw(() => this._drawShockwaves(ctx, game.shockwaves));
 
     // 城墙与希腊器械
-    this._drawSeawall(ctx, game, t);
-    this._drawTurrets(ctx, game, t);
-    this._drawCrane(ctx, game, t);
+    safeDraw(() => this._drawSeawall(ctx, game, t));
+    safeDraw(() => this._drawTurrets(ctx, game, t));
+    safeDraw(() => this._drawCrane(ctx, game, t));
 
     // 聚光铜镜太阳光束
     if (game.mirrorBeam) {
-      this._drawMirrorBeam(ctx, game.mirrorBeam);
+      safeDraw(() => this._drawMirrorBeam(ctx, game.mirrorBeam));
     }
 
     // 友方炮塔弹丸（重弩箭 / 石弹）
     for (let i = 0; i < game.friendlyProjectiles.length; i++) {
-      this._drawFriendlyProjectile(ctx, game.friendlyProjectiles[i]);
+      safeDraw(() => this._drawFriendlyProjectile(ctx, game.friendlyProjectiles[i]));
     }
 
     // 投射物（火矢）
     for (let i = 0; i < game.projectiles.length; i++) {
-      this._drawProjectile(ctx, game.projectiles[i]);
+      safeDraw(() => this._drawProjectile(ctx, game.projectiles[i]));
     }
 
     // 粒子特效
-    this._drawParticles(ctx, game.particles);
+    safeDraw(() => this._drawParticles(ctx, game.particles));
 
     // 浮动文字
-    this._drawFloatingTexts(ctx, game.floatingTexts);
+    safeDraw(() => this._drawFloatingTexts(ctx, game.floatingTexts));
 
     // 轻微复古纸纹暗角
-    this._drawVignette(ctx, game);
+    safeDraw(() => this._drawVignette(ctx, game));
 
     // 闪屏反馈（爆炸 / 尤里卡 / 过载）
     if (game.screenFlash > 0) {
@@ -1293,14 +1302,12 @@ class GameRenderer {
       ctx.arc(0, 0, pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      // 火药桶本体
+      // 火药桶本体（使用通用 fillRect 兼容老版本浏览器）
       ctx.fillStyle = '#8b2f1c';
       ctx.strokeStyle = '#3b1912';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-14, -17, 28, 34, 6);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillRect(-14, -17, 28, 34);
+      ctx.strokeRect(-14, -17, 28, 34);
 
       // 铁箍
       ctx.fillStyle = '#2d3238';
@@ -1363,12 +1370,13 @@ class GameRenderer {
   _drawShockwaves(ctx, shockwaves) {
     for (let i = 0; i < shockwaves.length; i++) {
       const sw = shockwaves[i];
+      const rx = Math.max(1, sw.r || 1);
       ctx.save();
       ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
       ctx.strokeStyle = sw.color;
       ctx.lineWidth = 5 * (sw.life / sw.maxLife) + 1;
       ctx.beginPath();
-      ctx.ellipse(sw.x, sw.y, sw.r, sw.r * 0.42, 0, 0, Math.PI * 2);
+      ctx.ellipse(sw.x, sw.y, rx, rx * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
