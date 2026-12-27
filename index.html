@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=20261227g" />
+  <link rel="stylesheet" href="css/style.css?v=20261227h" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -41,6 +41,7 @@
       </div>
       <button id="btn-mute" class="icon-btn" title="音效开关">🔊</button>
       <button id="btn-pause" class="icon-btn" title="暂停 (P/Esc)">⏸</button>
+      <button class="icon-btn btn-to-menu" title="返回主菜单">🏠</button>
     </div>
   </header>
 
@@ -132,9 +133,13 @@
 
   <!-- 暂停界面 -->
   <section id="overlay-pause" class="overlay hidden">
-    <div class="panel" style="max-width:420px;">
-      <h2 style="font-size:30px;color:#ffe08a;margin-bottom:16px;">战局暂停</h2>
-      <button id="btn-resume" class="cta-btn">继续战斗</button>
+    <div class="panel" style="max-width:440px;">
+      <h2 style="font-size:30px;color:#ffe08a;margin-bottom:18px;">战局暂停</h2>
+      <div class="modal-actions">
+        <button id="btn-resume" class="cta-btn">继续战斗</button>
+        <button id="btn-pause-restart" class="secondary-btn">重开本局</button>
+        <button class="secondary-btn btn-to-menu">返回主菜单</button>
+      </div>
     </div>
   </section>
 
@@ -144,16 +149,19 @@
       <h2 id="end-title" style="font-size:36px;margin-bottom:8px;">叙拉古获胜！</h2>
       <p id="end-subtitle" style="font-size:15px;color:#e5d2ad;line-height:1.6;"></p>
       <div id="end-stats" class="stats-grid"></div>
-      <button id="btn-restart" class="cta-btn">再战一次</button>
+      <div class="modal-actions-row">
+        <button id="btn-restart" class="cta-btn">再战一次</button>
+        <button class="secondary-btn btn-to-menu">返回主菜单</button>
+      </div>
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227g"></script>
-  <script src="js/audio.js?v=20261227g"></script>
-  <script src="js/physics.js?v=20261227g"></script>
-  <script src="js/renderer.js?v=20261227g"></script>
-  <script src="js/ui.js?v=20261227g"></script>
-  <script src="js/game.js?v=20261227g"></script>
+  <script src="js/config.js?v=20261227h"></script>
+  <script src="js/audio.js?v=20261227h"></script>
+  <script src="js/physics.js?v=20261227h"></script>
+  <script src="js/renderer.js?v=20261227h"></script>
+  <script src="js/ui.js?v=20261227h"></script>
+  <script src="js/game.js?v=20261227h"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
