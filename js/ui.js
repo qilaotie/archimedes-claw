@@ -50,6 +50,11 @@ class GameUI {
     document.getElementById('btn-restart').addEventListener('click', () => game.startNewGame());
     document.getElementById('btn-resume').addEventListener('click', () => game.togglePause());
     document.getElementById('btn-pause').addEventListener('click', () => game.togglePause());
+    const btnPauseRestart = document.getElementById('btn-pause-restart');
+    if (btnPauseRestart) btnPauseRestart.addEventListener('click', () => game.startNewGame());
+    document.querySelectorAll('.btn-to-menu').forEach((btn) => {
+      btn.addEventListener('click', () => game.returnToTitle());
+    });
 
     this.el.btnEureka.addEventListener('click', () => {
       AC.sound.unlock();
@@ -115,6 +120,11 @@ class GameUI {
 
   showPause(visible) {
     this.el.pauseOverlay.classList.toggle('hidden', !visible);
+  }
+
+  showTitle() {
+    this.hideAllOverlays();
+    this.el.titleOverlay.classList.remove('hidden');
   }
 
   updateWaveBanner(text) {
