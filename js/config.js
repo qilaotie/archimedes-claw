@@ -102,6 +102,50 @@ AC.CONFIG = {
     waveAmpMult: 1.35,
   },
 
+  // 主城可升级模块（单击城墙进入主城面板）
+  CITY_MODULES: [
+    {
+      id: 'masonry',
+      name: '石砌城防',
+      icon: '🏰',
+      maxLevel: 5,
+      cost: (lv) => ({ wood: 24 + lv * 18, iron: 8 + lv * 8 }),
+      desc: (lv) => `城墙上限 +25 并立即回血，敌方攻城减伤 ${(lv + 1) * 8}%。`,
+    },
+    {
+      id: 'winch',
+      name: '巨型绞盘坊',
+      icon: '⚙️',
+      maxLevel: 5,
+      cost: (lv) => ({ wood: 18 + lv * 14, iron: 18 + lv * 14 }),
+      desc: () => '永久提升起吊速度 +15%、铁链张力上限 +15%。',
+    },
+    {
+      id: 'armory',
+      name: '城防军械库',
+      icon: '🏹',
+      maxLevel: 5,
+      cost: (lv) => ({ iron: 24 + lv * 18, wood: 12 + lv * 10 }),
+      desc: () => '床弩/投石机伤害 +18%、射速 +12%、血量 +20 并修复炮塔。',
+    },
+    {
+      id: 'treasury',
+      name: '港口贸易所',
+      icon: '🏺',
+      maxLevel: 5,
+      cost: (lv) => ({ wood: 22 + lv * 16, ingenuity: 14 + lv * 12 }),
+      desc: () => '战利品掉落 +18%，且每波击退额外发放主城税收补给。',
+    },
+    {
+      id: 'academy',
+      name: '阿基米德学院',
+      icon: '🏛️',
+      maxLevel: 5,
+      cost: (lv) => ({ ingenuity: 22 + lv * 18 }),
+      desc: () => '尤里卡充能 +18%，铜镜/弹簧冷却 -10%，黑科技伤害 +15%。',
+    },
+  ],
+
   // 挑战模式（中央城墙，两面都是海）坐标常量
   DUAL_WALL_LEFT_X: 568,
   DUAL_WALL_RIGHT_X: 712,
