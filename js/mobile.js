@@ -6,6 +6,16 @@ AC.setupMobileControls = function (game, canvas) {
   const labelMain = document.getElementById('mob-primary-label');
   const labelSub = document.getElementById('mob-primary-sub');
   const releaseZone = document.getElementById('mob-release-zone');
+  const joyWrap = document.getElementById('mob-joystick');
+  const joyKnob = document.getElementById('mob-joy-knob');
+  const joyToggle = document.getElementById('toggle-joystick');
+  const joyBox = document.getElementById('joy-box');
+
+  let useJoystick = false;
+  let joyTouchId = null;
+  let joyVecX = 0;
+  let joyVecY = 0;
+  const JOY_MAX_R = 40;
 
   let activeAimTouchId = null;
   let primaryTouchId = null;
@@ -14,14 +24,104 @@ AC.setupMobileControls = function (game, canvas) {
   let isArmedRelease = false;
   const RELEASE_DRAG_PX = 46; // 向上拖动超过 46px 进入释放/处决区
 
+  // 读取/同步左侧固定摇杆设置
+  const applyJoystickMode = (enabled) => {
+    useJoystick = Boolean(enabled);
+    document.body.classList.toggle('joystick-on', useJoystick);
+    if (joyWrap) joyWrap.classList.toggle('hidden', !useJoystick);
+    if (joyBox) joyBox.classList.toggle('active', useJoystick);
+    if (joyToggle) joyToggle.checked = useJoystick;
+    try { localStorage.setItem('ac_mob_joystick', useJoystick ? '1' : '0'); } catch (_) {}
+  };
+
+  try {
+    if (localStorage.getItem('ac_mob_joystick') === '1') applyJoystickMode(true);
+  } catch (_) {}
+
+  if (joyToggle) {
+    joyToggle.addEventListener('change', () => applyJoystickMode(joyToggle.checked));
+  }
+
+  // 左侧固定摇杆区触控逻辑
+  if (joyWrap) {
+    const updateJoy = (clientX, clientY) => {
+      const rect = joyWrap.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > JOY_MAX_R) {
+        dx = (dx / d) * JOY_MAX_R;
+        dy = (dy / d) * JOY_MAX_R;
+      }
+      joyVecX = dx / JOY_MAX_R;
+      joyVecY = dy / JOY_MAX_R;
+      if (joyKnob) joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    };
+
+    joyWrap.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      AC.sound.unlock();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoy(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joyWrap.addEventListener('touchmove', (e) => {
+      if (joyTouchId === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          updateJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const endJoy = (e) => {
+      if (joyTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVecX = 0;
+          joyVecY = 0;
+          if (joyKnob) joyKnob.style.transform = '';
+          break;
+        }
+      }
+    };
+    joyWrap.addEventListener('touchend', endJoy, { passive: false });
+    joyWrap.addEventListener('touchcancel', endJoy, { passive: false });
+  }
+
+  // 每帧应用摇杆矢量驱动吊臂伸缩与俯仰
+  const joyTick = () => {
+    if (useJoystick && game.mode === 'playing' && (Math.abs(joyVecX) > 0.08 || Math.abs(joyVecY) > 0.08)) {
+      game.pointer.active = false;
+      game.crane.targetBoomLen = Math.min(
+        AC.CONFIG.BOOM_MAX_LEN,
+        Math.max(AC.CONFIG.BOOM_MIN_LEN, game.crane.targetBoomLen + joyVecX * 7.5)
+      );
+      game.crane.targetBoomAngle = Math.min(
+        AC.CONFIG.BOOM_MAX_ANGLE,
+        Math.max(AC.CONFIG.BOOM_MIN_ANGLE, game.crane.targetBoomAngle + joyVecY * 0.032)
+      );
+    }
+    requestAnimationFrame(joyTick);
+  };
+  requestAnimationFrame(joyTick);
+
   // 禁止移动端双击缩放与默认滚动
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
-  // 在海面上拖动手指：吊臂与铁爪实时跟随焦点（略微上移避免拇指遮挡）
+  // 在海面上拖动手指：吊臂与铁爪实时跟随焦点（开启左侧固定摇杆时停用海面拖焦以免误触）
   canvas.addEventListener('touchstart', (e) => {
     AC.sound.unlock();
-    if (game.mode !== 'playing') return;
+    if (game.mode !== 'playing' || useJoystick) return;
     e.preventDefault();
     const t = e.changedTouches[0];
     activeAimTouchId = t.identifier;
@@ -32,7 +132,7 @@ AC.setupMobileControls = function (game, canvas) {
   }, { passive: false });
 
   canvas.addEventListener('touchmove', (e) => {
-    if (game.mode !== 'playing') return;
+    if (game.mode !== 'playing' || useJoystick) return;
     e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
