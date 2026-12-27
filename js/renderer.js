@@ -286,6 +286,10 @@ class GameRenderer {
   }
 
   _drawSeawall(ctx, game, t) {
+    if (game.isDualSea && game.isDualSea()) {
+      this._drawDualSeawall(ctx, game, t);
+      return;
+    }
     const wx = AC.CONFIG.WALL_RIGHT_X;
     const topY = AC.CONFIG.WALL_TOP_Y;
     const towerY = AC.CONFIG.TOWER_TOP_Y;
@@ -402,9 +406,66 @@ class GameRenderer {
     this._drawBronzeMirrorStand(ctx, game, t);
   }
 
+  _drawDualSeawall(ctx, game, t) {
+    const lx = AC.CONFIG.DUAL_WALL_LEFT_X;
+    const rx = AC.CONFIG.DUAL_WALL_RIGHT_X;
+    const w = rx - lx;
+    const topY = AC.CONFIG.WALL_TOP_Y;
+    const towerY = AC.CONFIG.TOWER_TOP_Y;
+
+    // 中央奥提伽岛石墙主体
+    const wallGrad = ctx.createLinearGradient(lx, topY, rx, AC.CONFIG.WORLD_H);
+    wallGrad.addColorStop(0, '#c8b08a');
+    wallGrad.addColorStop(0.5, '#b2976f');
+    wallGrad.addColorStop(1, '#6f5c42');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(lx, topY, w, AC.CONFIG.WORLD_H - topY);
+
+    // 高塔底座
+    ctx.fillStyle = '#bca27b';
+    ctx.fillRect(lx + 16, towerY, w - 32, topY - towerY + 24);
+    ctx.strokeStyle = '#685239';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(lx + 16, towerY, w - 32, topY - towerY + 24);
+
+    // 两侧垛口
+    ctx.fillStyle = '#cbb38d';
+    for (let x = lx + 4; x < rx - 14; x += 28) {
+      ctx.fillRect(x, topY - 18, 18, 18);
+      ctx.strokeRect(x, topY - 18, 18, 18);
+    }
+
+    // 砌石纹
+    ctx.strokeStyle = 'rgba(92, 72, 48, 0.34)';
+    ctx.lineWidth = 1.5;
+    for (let y = topY + 26; y < AC.CONFIG.WORLD_H; y += 30) {
+      ctx.beginPath();
+      ctx.moveTo(lx, y);
+      ctx.lineTo(rx, y);
+      ctx.stroke();
+    }
+
+    // 水渍阴影
+    ctx.fillStyle = 'rgba(30, 88, 92, 0.32)';
+    ctx.fillRect(lx, AC.CONFIG.SEA_BASE_Y - 12, w, AC.CONFIG.WORLD_H - AC.CONFIG.SEA_BASE_Y + 12);
+
+    // 左右双火盆
+    for (const bx of [lx + 10, rx - 24]) {
+      ctx.fillStyle = '#403429';
+      ctx.fillRect(bx, topY - 10, 14, 10);
+      ctx.fillStyle = '#ff982b';
+      ctx.beginPath();
+      ctx.arc(bx + 7, topY - 14, 6 + Math.sin(t * 14 + bx) * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 中央铜镜阵
+    this._drawBronzeMirrorStand(ctx, game, t);
+  }
+
   _drawBronzeMirrorStand(ctx, game, t) {
     const unlocked = (game.upgrades.bronze_mirror || 0) > 0;
-    const mx = 112;
+    const mx = (game.isDualSea && game.isDualSea()) ? AC.CONFIG.DUAL_CRANE_PIVOT_X : 112;
     const my = AC.CONFIG.TOWER_TOP_Y - 18;
 
     ctx.save();
@@ -451,8 +512,8 @@ class GameRenderer {
 
   _drawCrane(ctx, game, t) {
     const c = game.crane;
-    const px = AC.CONFIG.CRANE_PIVOT_X;
-    const py = AC.CONFIG.CRANE_PIVOT_Y;
+    const px = c.pivotX !== undefined ? c.pivotX : AC.CONFIG.CRANE_PIVOT_X;
+    const py = c.pivotY !== undefined ? c.pivotY : AC.CONFIG.CRANE_PIVOT_Y;
     const tip = game.physics.getBoomTip(c);
     const cw = game.physics.getCounterweightPos(c);
 
@@ -743,9 +804,24 @@ class GameRenderer {
     ctx.globalAlpha = s.alpha === undefined ? 1 : s.alpha;
     ctx.translate(s.x, s.y);
     ctx.rotate(s.angle);
+    if (s.dir === 1) {
+      ctx.scale(-1, 1); // 从左侧海面驶来时水平镜像朝右
+    }
 
     const hw = s.width * 0.5;
     const hh = s.height * 0.5;
+
+    // 爆破船危险红橙光晕
+    if (s.isFireship) {
+      const pulse = 36 + Math.sin(t * 10 + s.id) * 6;
+      const fg = ctx.createRadialGradient(0, -6, 6, 0, -6, pulse);
+      fg.addColorStop(0, 'rgba(255, 130, 35, 0.55)');
+      fg.addColorStop(1, 'rgba(255, 60, 10, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, -6, pulse, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 船帆与桅杆
     if (!s.sailBurned) {
@@ -848,6 +924,24 @@ class GameRenderer {
       ctx.moveTo(-hw + 6, -hh - 12);
       ctx.lineTo(-hw + 26, -hh - 18);
       ctx.stroke();
+    }
+
+    // 爆破船甲板上的火油陶罐与烈焰
+    if (s.isFireship) {
+      for (const jx of [-14, 0, 14]) {
+        ctx.fillStyle = '#7a2c1c';
+        ctx.beginPath();
+        ctx.ellipse(jx, -hh - 2, 7, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff922b';
+        ctx.beginPath();
+        ctx.arc(jx, -hh - 12 + Math.sin(t * 18 + jx) * 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(jx, -hh - 14 + Math.sin(t * 22 + jx) * 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // 划桨动画
