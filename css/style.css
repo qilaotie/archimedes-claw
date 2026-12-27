@@ -423,6 +423,47 @@ html, body {
   transform: translateY(-2px);
 }
 
+/* 隐藏选关器 */
+.wave-selector {
+  margin: 0 auto 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px dashed #ffd43b;
+  background: rgba(26, 18, 10, 0.72);
+}
+
+.wave-selector.hidden { display: none; }
+
+.wave-selector-head {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffe066;
+  margin-bottom: 8px;
+}
+
+.wave-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.wave-pick-btn {
+  background: rgba(58, 40, 22, 0.88);
+  border: 1px solid #9c793e;
+  color: #f3e0b5;
+  border-radius: 6px;
+  padding: 5px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wave-pick-btn.selected {
+  background: linear-gradient(180deg, #d99f3c, #996518);
+  border-color: #fff0a6;
+  color: #201307;
+}
+
 .skill-name {
   font-size: 13px;
   font-weight: 700;
