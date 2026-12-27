@@ -1360,19 +1360,28 @@ class Game {
   }
 
   _updateLoots(dt) {
+    const dual = this.isDualSea();
     for (let i = this.loots.length - 1; i >= 0; i--) {
       const l = this.loots[i];
       l.life -= dt;
       const waveY = this.physics.getWaveHeight(l.x) - 10;
-      if (l.y < waveY) {
+      if (!l.landed) {
         l.vy += 520 * dt;
         l.x += l.vx * dt;
         l.y += l.vy * dt;
+        if (l.y >= waveY && l.vy >= 0) {
+          l.landed = true;
+          l.vy = 0;
+          l.y = waveY;
+        }
       } else {
-        l.y = waveY + Math.sin(this.physics.time * 4 + l.bobPhase) * 4;
+        // 落水后平滑贴合波浪起伏，不再反复触发重力下坠抖动
+        const targetY = waveY + Math.sin(this.physics.time * 3.2 + l.bobPhase) * 3;
+        l.y += (targetY - l.y) * Math.min(1, dt * 10);
         l.vx *= 0.92;
         l.x += l.vx * dt;
-        l.x -= 14 * dt; // 缓慢向城墙漂浮
+        const driftDir = dual ? (l.x >= AC.CONFIG.DUAL_CRANE_PIVOT_X ? -1 : 1) : -1;
+        l.x += driftDir * 14 * dt;
       }
 
       // 铁爪经过自动吸取！
@@ -1383,7 +1392,10 @@ class Game {
       }
 
       // 漂到城墙边自动回收
-      if (l.x <= AC.CONFIG.WALL_RIGHT_X + 22) {
+      const nearWall = dual
+        ? (l.x >= AC.CONFIG.DUAL_WALL_LEFT_X - 20 && l.x <= AC.CONFIG.DUAL_WALL_RIGHT_X + 20)
+        : (l.x <= AC.CONFIG.WALL_RIGHT_X + 22);
+      if (nearWall) {
         this._collectLoot(l);
         this.loots.splice(i, 1);
         continue;
