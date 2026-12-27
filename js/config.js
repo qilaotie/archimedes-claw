@@ -82,6 +82,26 @@ AC.CONFIG = {
     },
   },
 
+  // 地狱模式独立叠加倍率（可叠加在简单 / 正常 / 挑战任意模式上）
+  HELL_MOD: {
+    spawnDelayMult: 0.62,
+    enemyHpMult: 1.55,
+    enemySpeedMult: 1.28,
+    enemyDpsMult: 1.45,
+    sapperFireMult: 0.65,
+    tensionMult: 1.28,
+    upgradeCostMult: 1.65,
+    turretCostMult: 1.5,
+    lootMult: 0.75,
+    flingDmgMult: 0.58,
+    fireshipEnemyDmgMult: 0.55,
+    fireshipWallDmgMult: 1.35,
+    turretDmgMult: 0.65,
+    eurekaGainMult: 0.62,
+    eurekaDuration: 4.5,
+    waveAmpMult: 1.35,
+  },
+
   // 挑战模式（中央城墙，两面都是海）坐标常量
   DUAL_WALL_LEFT_X: 568,
   DUAL_WALL_RIGHT_X: 712,
