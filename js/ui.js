@@ -38,6 +38,11 @@ class GameUI {
       titleOverlay: document.getElementById('overlay-title'),
       upgradeOverlay: document.getElementById('overlay-upgrade'),
       upgradeCards: document.getElementById('upgrade-cards'),
+      citadelOverlay: document.getElementById('overlay-citadel'),
+      citadelRes: document.getElementById('citadel-res'),
+      citadelGrid: document.getElementById('citadel-grid'),
+      btnCitadelClose: document.getElementById('btn-citadel-close'),
+      btnCitadelRepair: document.getElementById('btn-citadel-repair'),
       pauseOverlay: document.getElementById('overlay-pause'),
       endOverlay: document.getElementById('overlay-end'),
       endTitle: document.getElementById('end-title'),
@@ -59,6 +64,20 @@ class GameUI {
     }
     if (this.el.btnSkipCatchup) {
       this.el.btnSkipCatchup.addEventListener('click', () => game.skipCatchupAndStart());
+    }
+    if (this.el.btnCitadelClose) {
+      this.el.btnCitadelClose.addEventListener('click', () => game.closeCitadel());
+    }
+    if (this.el.btnCitadelRepair) {
+      this.el.btnCitadelRepair.addEventListener('click', () => {
+        AC.sound.unlock();
+        const prevMode = game.mode;
+        game.mode = 'playing';
+        game.repairWallInstant();
+        game.mode = prevMode;
+        this.showCitadelModal(game);
+        this.updateHUD(game);
+      });
     }
     document.getElementById('btn-restart').addEventListener('click', () => game.startNewGame());
     document.getElementById('btn-resume').addEventListener('click', () => game.togglePause());
@@ -202,8 +221,58 @@ class GameUI {
   hideAllOverlays() {
     this.el.titleOverlay.classList.add('hidden');
     this.el.upgradeOverlay.classList.add('hidden');
+    if (this.el.citadelOverlay) this.el.citadelOverlay.classList.add('hidden');
     this.el.pauseOverlay.classList.add('hidden');
     this.el.endOverlay.classList.add('hidden');
+  }
+
+  hideCitadelModal() {
+    if (this.el.citadelOverlay) this.el.citadelOverlay.classList.add('hidden');
+  }
+
+  showCitadelModal(game) {
+    if (!this.el.citadelOverlay || !this.el.citadelGrid) return;
+    this.el.citadelOverlay.classList.remove('hidden');
+    if (this.el.citadelRes) {
+      this.el.citadelRes.innerHTML = `
+        <span>🪵 ${game.resources.wood} 木</span>
+        <span>⛓️ ${game.resources.iron} 铁</span>
+        <span>💡 ${game.resources.ingenuity} 灵感</span>
+        <span>🏰 城墙 ${Math.ceil(game.wallHp)}/${game.wallMaxHp}</span>
+      `;
+    }
+    if (this.el.btnCitadelRepair) {
+      this.el.btnCitadelRepair.disabled = game.resources.wood < 20 || game.wallHp >= game.wallMaxHp;
+    }
+
+    this.el.citadelGrid.innerHTML = '';
+    for (const m of AC.CONFIG.CITY_MODULES) {
+      const lv = game.getCityLv(m.id);
+      const isMax = lv >= m.maxLevel;
+      const cost = isMax ? null : game.getCityModuleCost(m, lv);
+      const affordable = !isMax && game.canAfford(cost);
+
+      const card = document.createElement('button');
+      card.className = `citadel-card ${isMax ? 'maxed' : (affordable ? '' : 'cannot-afford')}`;
+      const pips = Array.from({ length: m.maxLevel }, (_, idx) => `<span class="pip ${idx < lv ? 'on' : ''}"></span>`).join('');
+      card.innerHTML = `
+        <div class="citadel-head">
+          <span class="citadel-icon">${m.icon}</span>
+          <div>
+            <div class="citadel-name">${m.name}</div>
+            <div class="citadel-pips">${pips} <em>Lv.${lv}/${m.maxLevel}</em></div>
+          </div>
+        </div>
+        <div class="citadel-desc">${m.desc(lv)}</div>
+        <div class="card-cost ${isMax ? 'ok' : (affordable ? 'ok' : 'short')}">
+          ${isMax ? '已满级' : `${this._formatCost(cost)}${affordable ? '' : '（不足）'}`}
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        if (!isMax) game.upgradeCityModule(m.id);
+      });
+      this.el.citadelGrid.appendChild(card);
+    }
   }
 
   showPause(visible) {
