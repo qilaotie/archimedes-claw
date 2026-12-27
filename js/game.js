@@ -9,7 +9,8 @@ class Game {
     this.renderer = new AC.GameRenderer(canvas);
 
     this.mode = 'title'; // title | playing | upgrade | paused | victory | defeat
-    this.difficulty = 'normal'; // easy | normal
+    this.difficulty = 'normal'; // easy | normal | challenge
+    this.hellMode = false; // 地狱模式独立开关
     this.lastTime = 0;
     this.rafId = null;
 
@@ -157,8 +158,44 @@ class Game {
     }
   }
 
+  setHellMode(enabled) {
+    this.hellMode = Boolean(enabled);
+  }
+
   getDiff() {
-    return AC.CONFIG.DIFFICULTY[this.difficulty] || AC.CONFIG.DIFFICULTY.normal;
+    const base = AC.CONFIG.DIFFICULTY[this.difficulty] || AC.CONFIG.DIFFICULTY.normal;
+    if (!this.hellMode) return base;
+    const h = AC.CONFIG.HELL_MOD;
+    return {
+      ...base,
+      name: `${base.name}·🔥地狱`,
+      spawnDelayMult: base.spawnDelayMult * h.spawnDelayMult,
+      enemyHpMult: base.enemyHpMult * h.enemyHpMult,
+      enemySpeedMult: base.enemySpeedMult * h.enemySpeedMult,
+      enemyDpsMult: base.enemyDpsMult * h.enemyDpsMult,
+      sapperFireMult: base.sapperFireMult * h.sapperFireMult,
+      tensionMult: base.tensionMult * h.tensionMult,
+      fireshipWallDmg: Math.round((base.fireshipWallDmg || 26) * h.fireshipWallDmgMult),
+      extraSkiffEvery: 1,
+    };
+  }
+
+  scaleCost(costObj, mult = 1) {
+    if (!costObj || mult === 1) return costObj;
+    const out = {};
+    for (const [k, v] of Object.entries(costObj)) {
+      out[k] = Math.ceil(v * mult);
+    }
+    return out;
+  }
+
+  getUpgradeCost(def, lv) {
+    const base = def.cost ? def.cost(lv) : null;
+    return this.hellMode ? this.scaleCost(base, AC.CONFIG.HELL_MOD.upgradeCostMult) : base;
+  }
+
+  getTurretBuildCost(t) {
+    return this.hellMode ? this.scaleCost(t.buildCost, AC.CONFIG.HELL_MOD.turretCostMult) : t.buildCost;
   }
 
   isDualSea() {
@@ -192,10 +229,11 @@ class Game {
     this.wave = waveNum;
     const diff = this.getDiff();
     const waveDef = AC.WAVES[Math.min(waveNum - 1, AC.WAVES.length - 1)];
-    this.physics.setWaveParams(waveDef.waveAmp, waveDef.waveSpeed);
+    const ampMult = this.hellMode ? AC.CONFIG.HELL_MOD.waveAmpMult : 1.0;
+    this.physics.setWaveParams(waveDef.waveAmp * ampMult, waveDef.waveSpeed * (this.hellMode ? 1.18 : 1.0));
     this.physics.setSurgeMultiplier(1.0);
     this.surgeActive = false;
-    this.surgeTimer = 15 + Math.random() * 5;
+    this.surgeTimer = this.hellMode ? 11 + Math.random() * 4 : 15 + Math.random() * 5;
     this.waveTimer = 0;
     this.waveClearing = false;
     this.waveClearDelay = 0;
@@ -203,19 +241,28 @@ class Game {
       ...s,
       delay: s.delay * diff.spawnDelayMult,
     }));
-    // 正常模式下额外增派护航小艇/云梯/工兵船，显著提升压力
-    if (diff.extraSkiffEvery > 0 && waveNum >= 2) {
-      const extraCount = Math.min(4, Math.floor(waveNum / 2));
+    // 正常/挑战/地狱模式额外增派舰队
+    if (diff.extraSkiffEvery > 0 && (this.hellMode || waveNum >= 2)) {
+      const extraCount = this.hellMode
+        ? Math.min(8, 2 + Math.floor(waveNum * 0.7))
+        : Math.min(4, Math.floor(waveNum / 2));
       for (let i = 0; i < extraCount; i++) {
-        const extraType = (waveNum >= 4 && i === extraCount - 1) ? 'sapper' : (i % 2 === 0 ? 'skiff' : 'ladder');
+        let extraType = i % 2 === 0 ? 'skiff' : 'ladder';
+        if (this.hellMode) {
+          if (i % 4 === 3 && waveNum >= 3) extraType = 'tower';
+          else if (i % 4 === 2) extraType = 'sapper';
+          else if (i % 3 === 1 && waveNum >= 2) extraType = 'fireship';
+        } else if (waveNum >= 4 && i === extraCount - 1) {
+          extraType = 'sapper';
+        }
         this.spawnQueue.push({
           type: extraType,
-          delay: 2.2 + i * 2.8,
+          delay: (this.hellMode ? 1.4 : 2.2) + i * (this.hellMode ? 1.9 : 2.8),
         });
       }
       this.spawnQueue.sort((a, b) => a.delay - b.delay);
     }
-    this.seaItemTimer = 6.5;
+    this.seaItemTimer = this.hellMode ? 5.2 : 6.5;
     this.ui.updateWaveBanner(`第 ${waveNum} / ${AC.CONFIG.MAX_WAVES} 波 · ${waveDef.title}（${diff.name}）`);
   }
 
@@ -251,8 +298,9 @@ class Game {
 
   addEureka(amount) {
     if (this.eurekaTimer > 0) return;
+    const scaled = amount * (this.hellMode ? AC.CONFIG.HELL_MOD.eurekaGainMult : 1.0);
     const wasReady = this.eureka >= 100;
-    this.eureka = Math.min(100, this.eureka + amount);
+    this.eureka = Math.min(100, this.eureka + scaled);
     if (!wasReady && this.eureka >= 100) {
       this.ui.showToast('💡 尤里卡时刻就绪！按 F 键开启狂暴无限张力模式！', 3.5);
       AC.sound.playSweetSpot();
@@ -262,7 +310,7 @@ class Game {
   triggerEureka() {
     if (this.mode !== 'playing' || this.eureka < 100 || this.eurekaTimer > 0) return;
     this.eureka = 0;
-    this.eurekaTimer = 6.5;
+    this.eurekaTimer = this.hellMode ? AC.CONFIG.HELL_MOD.eurekaDuration : 6.5;
     this.eurekaAutoBeamTimer = 0.2;
     this.tension = 0;
     this.screenFlash = 0.55;
@@ -709,14 +757,15 @@ class Game {
 
     this.addFloatingText(ship.x, ship.y - 52, '爆破船引爆敌阵!!', '#ff922b', 30);
     this.addEureka(16);
+    const enemyBlastDmg = Math.round(92 * (this.hellMode ? AC.CONFIG.HELL_MOD.fireshipEnemyDmgMult : 1.0));
     let hits = 0;
     for (const s of this.ships) {
       if (s !== ship && !s.sinking && Math.abs(s.x - ship.x) < blastR) {
         hits++;
         s.burnTimer = Math.max(s.burnTimer, 7.0);
         s.sailBurned = true;
-        if (s.hasTower) s.armorBroken = true;
-        this.damageShip(s, 92, '#ff922b');
+        if (s.hasTower && (!this.hellMode || Math.random() < 0.65)) s.armorBroken = true;
+        this.damageShip(s, enemyBlastDmg, '#ff922b');
         s.vy = -220;
         s.vx += (s.x >= ship.x ? 1 : -1) * 220;
         s.thrown = true;
@@ -823,7 +872,8 @@ class Game {
       }
       const flingMult = this.getFlingMultiplier();
       const overMult = a.overcharged || b.overcharged ? 1.8 : 1.0;
-      const baseDmg = Math.min(180, relSpeed * 0.165 * flingMult * overMult);
+      const hellFling = this.hellMode ? AC.CONFIG.HELL_MOD.flingDmgMult : 1.0;
+      const baseDmg = Math.min(180, relSpeed * 0.165 * flingMult * overMult * hellFling);
       this.damageShip(a, baseDmg * 0.35, '#ffba75');
       this.damageShip(b, baseDmg, a.overcharged ? '#ffe866' : '#ff9f43');
 
@@ -1435,11 +1485,12 @@ class Game {
     if (!t) return;
 
     if (!t.built || t.destroyed) {
-      if (!this.canAfford(t.buildCost)) {
-        this.ui.showToast(`需要 🪵${t.buildCost.wood}木 + ⛓️${t.buildCost.iron}铁 才能建造/重建${t.name}！`, 2.4);
+      const buildCost = this.getTurretBuildCost(t);
+      if (!this.canAfford(buildCost)) {
+        this.ui.showToast(`需要 🪵${buildCost.wood}木 + ⛓️${buildCost.iron}铁 才能建造/重建${t.name}！`, 2.4);
         return;
       }
-      this.spendResources(t.buildCost);
+      this.spendResources(buildCost);
       t.built = true;
       t.destroyed = false;
       t.level = Math.max(1, t.level);
@@ -1467,7 +1518,8 @@ class Game {
 
     // 满血时升级炮塔（上限 Lv.3）
     if (t.level < 3) {
-      const upCost = { wood: 18 + t.level * 10, iron: 16 + t.level * 10 };
+      const rawUpCost = { wood: 18 + t.level * 10, iron: 16 + t.level * 10 };
+      const upCost = this.hellMode ? this.scaleCost(rawUpCost, AC.CONFIG.HELL_MOD.turretCostMult) : rawUpCost;
       if (!this.canAfford(upCost)) {
         this.ui.showToast(`升级需要 🪵${upCost.wood}木 + ⛓️${upCost.iron}铁！`, 2.2);
         return;
@@ -1518,12 +1570,16 @@ class Game {
         targets.sort((a, b) => (b.hasTower ? 400 : 0) + b.hp - ((a.hasTower ? 400 : 0) + a.hp));
       }
       const target = targets[0];
-      const sx = t.x + 14;
+      const sx = t.x + (target.x >= t.x ? 14 : -14);
       const sy = t.y - 18;
-      const flightT = t.kind === 'ballista' ? 0.55 : 0.92;
-      const g = t.kind === 'ballista' ? 140 : 420;
-      const vx = (target.x - sx) / flightT;
+      // 投石机采用高抛物线弹道（高重力 + 更长滞空时间，初速度 vy 明显朝上形成拱形弧线！）
+      const isOnager = t.kind === 'onager';
+      const flightT = isOnager ? 1.18 : 0.55;
+      const g = isOnager ? 840 : 140;
+      const leadX = target.x + (target.vx || 0) * flightT * (isOnager ? 0.42 : 0.25);
+      const vx = (leadX - sx) / flightT;
       const vy = (target.y - sy - 0.5 * g * flightT * flightT) / flightT;
+      const turretScale = this.hellMode ? AC.CONFIG.HELL_MOD.turretDmgMult : 1.0;
 
       this.friendlyProjectiles.push({
         kind: t.kind,
@@ -1532,9 +1588,10 @@ class Game {
         vx,
         vy,
         gravity: g,
-        damage: t.damage * (1 + (t.level - 1) * 0.38),
+        damage: t.damage * (1 + (t.level - 1) * 0.38) * turretScale,
         splashRadius: t.splashRadius || 0,
-        life: 2.0,
+        trail: [],
+        life: 2.6,
       });
 
       t.recoil = 8;
@@ -1550,6 +1607,10 @@ class Game {
       p.vy += p.gravity * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (p.kind === 'onager' && p.trail) {
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 14) p.trail.shift();
+      }
 
       let hit = false;
       for (const s of this.ships) {
@@ -1621,11 +1682,12 @@ class Game {
     this.score += ship.score * bonusMult;
     this.addEureka(ship.hasTower ? 18 : 10);
 
-    // 爆出可捞漂浮战利品！
+    // 爆出可捞漂浮战利品（地狱模式掉落更紧缺）
+    const lootScale = this.hellMode ? AC.CONFIG.HELL_MOD.lootMult : 1.0;
     this._spawnLootDrop(ship.x, ship.y, {
-      wood: ship.loot.wood * bonusMult,
-      iron: ship.loot.iron * bonusMult,
-      ingenuity: ship.loot.ingenuity * bonusMult,
+      wood: Math.max(4, Math.round(ship.loot.wood * bonusMult * lootScale)),
+      iron: Math.max(2, Math.round(ship.loot.iron * bonusMult * lootScale)),
+      ingenuity: Math.max(3, Math.round(ship.loot.ingenuity * bonusMult * lootScale)),
     });
 
     this.spawnWoodSplinters(ship.x, ship.y, ship.hasTower ? 28 : 20);
@@ -1641,7 +1703,7 @@ class Game {
     const def = AC.UPGRADES.find((u) => u.id === upgradeId);
     if (!def) return;
     const lv = this.upgrades[upgradeId] || 0;
-    const cost = def.cost ? def.cost(lv) : null;
+    const cost = this.getUpgradeCost(def, lv);
     if (!this.canAfford(cost)) {
       this.ui.showToast('资源不足，无法锻造该升级！', 2.0);
       return;
