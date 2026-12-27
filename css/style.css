@@ -531,6 +531,97 @@ body.skin-pottery #wave-label {
   color: #f2a86e;
 }
 
+/* 叙拉古主城模块升级面板 */
+.citadel-panel {
+  max-width: 860px;
+}
+
+.citadel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.citadel-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 8px;
+  background: linear-gradient(180deg, #4b341e, #2b1d10);
+  border: 2px solid #c69a4b;
+  border-radius: 12px;
+  padding: 13px 14px;
+  color: #f7ebd2;
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.citadel-card:hover:not(.cannot-afford):not(.maxed) {
+  transform: translateY(-4px);
+  border-color: #ffe28a;
+  box-shadow: 0 10px 22px rgba(255, 200, 90, 0.22);
+}
+
+.citadel-card.cannot-afford {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.citadel-card.maxed {
+  border-color: #8ce99a;
+  cursor: default;
+}
+
+.citadel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.citadel-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.citadel-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffe396;
+}
+
+.citadel-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #d6c097;
+}
+
+.citadel-pips .pip {
+  width: 11px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.citadel-pips .pip.on {
+  background: #ffd43b;
+}
+
+.citadel-desc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e6d5b8;
+}
+
+body.skin-pottery .citadel-card {
+  background: linear-gradient(180deg, #241c17, #15100d);
+  border-color: #d97c46;
+}
+
 .skill-name {
   font-size: 13px;
   font-weight: 700;
