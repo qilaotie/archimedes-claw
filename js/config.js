@@ -36,33 +36,58 @@ AC.CONFIG = {
   WALL_MAX_HP: 100,
   MAX_WAVES: 12,
 
-  // 难度预设（easy = 之前的轻松节奏，normal = 更高压的围城体验）
+  // 难度预设（easy / normal / challenge）
   DIFFICULTY: {
     easy: {
       id: 'easy',
       name: '简单',
       desc: '轻松体验（原版节奏）',
+      dualSea: false,
       spawnDelayMult: 1.0,
       enemyHpMult: 1.0,
       enemySpeedMult: 1.0,
       enemyDpsMult: 1.0,
       sapperFireMult: 1.0,
       tensionMult: 1.0,
-      extraSkiffEvery: 0, // 不额外刷船
+      extraSkiffEvery: 0,
+      fireshipWallDmg: 22,
     },
     normal: {
       id: 'normal',
       name: '正常',
       desc: '舰队更密、攻击更猛、会集火炮塔',
+      dualSea: false,
       spawnDelayMult: 0.72,
       enemyHpMult: 1.28,
       enemySpeedMult: 1.24,
       enemyDpsMult: 1.45,
       sapperFireMult: 0.72,
       tensionMult: 1.18,
-      extraSkiffEvery: 2, // 每波第 2 波起额外增派护航小艇/云梯
+      extraSkiffEvery: 2,
+      fireshipWallDmg: 28,
+    },
+    challenge: {
+      id: 'challenge',
+      name: '挑战',
+      desc: '奥提伽岛双面海战 · 吊臂 180° 守两侧',
+      dualSea: true,
+      spawnDelayMult: 0.78,
+      enemyHpMult: 1.15,
+      enemySpeedMult: 1.12,
+      enemyDpsMult: 1.28,
+      sapperFireMult: 0.85,
+      tensionMult: 1.12,
+      extraSkiffEvery: 2,
+      fireshipWallDmg: 30,
     },
   },
+
+  // 挑战模式（中央城墙，两面都是海）坐标常量
+  DUAL_WALL_LEFT_X: 568,
+  DUAL_WALL_RIGHT_X: 712,
+  DUAL_CRANE_PIVOT_X: 640,
+  DUAL_CRANE_PIVOT_Y: 228,
+  DUAL_BOOM_LEN: 285,
 
   // 城墙固定炮塔槽位
   TURRET_SLOTS: [
@@ -182,6 +207,25 @@ AC.SHIP_TYPES = {
     colorSail: '#e0cfa9',
     stripeColor: '#7a1f1b',
     hasTower: true,
+  },
+  fireship: {
+    id: 'fireship',
+    name: '爆破船',
+    enName: 'Fire Ship',
+    width: 70,
+    height: 28,
+    hp: 34,
+    armor: 0,
+    weight: 0.56,
+    speed: 68,
+    wallDps: 0,
+    score: 200,
+    loot: { wood: 10, iron: 6, ingenuity: 14 },
+    colorHull: '#5c2419',
+    colorTrim: '#d97a36',
+    colorSail: '#8a3122',
+    stripeColor: '#ff922b',
+    isFireship: true,
   },
 };
 
