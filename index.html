@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=20261228b" />
+  <link rel="stylesheet" href="css/style.css?v=20261228c" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -134,6 +134,20 @@
     </div>
   </section>
 
+  <!-- 叙拉古主城模块升级面板（单击主城城墙进入） -->
+  <section id="overlay-citadel" class="overlay hidden">
+    <div class="panel citadel-panel">
+      <h2 style="font-size:28px;color:#ffe08a;">🏛️ 叙拉古主城 · 城防与工坊模块升级</h2>
+      <p style="font-size:13px;color:#d6bd8e;margin-top:4px;">战局已自动暂停 · 消耗资源永久强化主城各核心设施</p>
+      <div id="citadel-res" class="workshop-res"></div>
+      <div id="citadel-grid" class="citadel-grid"></div>
+      <div class="modal-actions-row" style="margin-top:16px;">
+        <button id="btn-citadel-repair" class="secondary-btn">🪵 快速修墙（20木 → +18）</button>
+        <button id="btn-citadel-close" class="cta-btn">返回战场</button>
+      </div>
+    </div>
+  </section>
+
   <!-- 暂停与主菜单合二为一 -->
   <section id="overlay-pause" class="overlay hidden">
     <div class="panel" style="max-width:440px;">
@@ -164,12 +178,12 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228b"></script>
-  <script src="js/audio.js?v=20261228b"></script>
-  <script src="js/physics.js?v=20261228b"></script>
-  <script src="js/renderer.js?v=20261228b"></script>
-  <script src="js/ui.js?v=20261228b"></script>
-  <script src="js/game.js?v=20261228b"></script>
+  <script src="js/config.js?v=20261228c"></script>
+  <script src="js/audio.js?v=20261228c"></script>
+  <script src="js/physics.js?v=20261228c"></script>
+  <script src="js/renderer.js?v=20261228c"></script>
+  <script src="js/ui.js?v=20261228c"></script>
+  <script src="js/game.js?v=20261228c"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
