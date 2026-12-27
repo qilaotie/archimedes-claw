@@ -899,13 +899,35 @@ class GameRenderer {
       ctx.stroke();
     }
 
-    // 重装塔舰：木制攻城塔
+    // 重装塔舰 / 罗马母舰：木制与青铜攻城塔
     if (s.hasTower) {
-      ctx.fillStyle = s.armorBroken ? '#523c2c' : '#6c4d35';
-      ctx.strokeStyle = s.armorBroken ? '#2a1d14' : '#c9a66b';
+      ctx.fillStyle = s.armorBroken ? '#523c2c' : (s.isMothership ? '#583b28' : '#6c4d35');
+      ctx.strokeStyle = s.armorBroken ? '#2a1d14' : (s.isMothership ? '#e8c166' : '#c9a66b');
       ctx.lineWidth = 2.5;
-      ctx.fillRect(-16, -hh - 42, 48, 42);
-      ctx.strokeRect(-16, -hh - 42, 48, 42);
+      if (s.isMothership) {
+        // 母舰双层巨型战楼 + 罗马红旗
+        ctx.fillRect(-38, -hh - 54, 84, 54);
+        ctx.strokeRect(-38, -hh - 54, 84, 54);
+        ctx.fillRect(-20, -hh - 74, 48, 22);
+        ctx.strokeRect(-20, -hh - 74, 48, 22);
+        // 船腹舱门（暗示内藏突击小艇）
+        ctx.fillStyle = '#261710';
+        ctx.fillRect(-16, -hh - 20, 34, 20);
+        ctx.strokeStyle = '#d9a441';
+        ctx.strokeRect(-16, -hh - 20, 34, 20);
+        // 罗马鹰旗
+        ctx.strokeStyle = '#e8c166';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(4, -hh - 74);
+        ctx.lineTo(4, -hh - 102);
+        ctx.stroke();
+        ctx.fillStyle = '#a61c17';
+        ctx.fillRect(4, -hh - 100, 26, 16);
+      } else {
+        ctx.fillRect(-16, -hh - 42, 48, 42);
+        ctx.strokeRect(-16, -hh - 42, 48, 42);
+      }
       // 盾牌饰板
       ctx.fillStyle = '#99281f';
       for (let sx = -8; sx <= 22; sx += 15) {
@@ -914,7 +936,6 @@ class GameRenderer {
         ctx.fill();
       }
       if (s.armorBroken) {
-        // 破甲裂缝
         ctx.strokeStyle = '#ff9838';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -1027,13 +1048,21 @@ class GameRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // 船舷饰条与小盾牌
-    ctx.strokeStyle = s.colorTrim;
-    ctx.lineWidth = 3;
+    // 船舷饰条与精锐铁甲护板
+    ctx.strokeStyle = !s.armorBroken ? '#cfd8dc' : s.colorTrim;
+    ctx.lineWidth = !s.armorBroken ? 4.5 : 3;
     ctx.beginPath();
     ctx.moveTo(-hw + 4, -hh + 6);
     ctx.lineTo(hw - 6, -hh + 6);
     ctx.stroke();
+
+    if (s.isArmoredElite && !s.armorBroken) {
+      ctx.fillStyle = 'rgba(176, 190, 197, 0.72)';
+      ctx.strokeStyle = '#37474f';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-hw + 8, -hh + 3, s.width - 22, 10);
+      ctx.strokeRect(-hw + 8, -hh + 3, s.width - 22, 10);
+    }
 
     // 着火视觉
     if (s.burnTimer > 0) {
@@ -1049,22 +1078,22 @@ class GameRenderer {
 
     ctx.restore();
 
-    // 血条（仅受伤或塔舰显示）
-    if (!s.sinking && (s.hp < s.maxHp || s.hasTower || s.hasLadder)) {
+    // 血条（受伤 / 塔舰 / 母舰 / 云梯 / 铁甲显示）
+    if (!s.sinking && (s.hp < s.maxHp || s.hasTower || s.hasLadder || !s.armorBroken)) {
       const bw = Math.max(46, s.width * 0.62);
       const bx = s.x - bw * 0.5;
-      const by = s.y - s.height - (s.hasTower ? 58 : 44);
+      const by = s.y - s.height - (s.isMothership ? 94 : s.hasTower ? 58 : 44);
       ctx.fillStyle = 'rgba(20, 16, 12, 0.72)';
       ctx.fillRect(bx - 1, by - 1, bw + 2, 8);
       const ratio = Math.max(0, s.hp / s.maxHp);
       ctx.fillStyle = s.armorBroken ? '#ff9f43' : (ratio > 0.5 ? '#66c959' : ratio > 0.25 ? '#f5b041' : '#e74c3c');
       ctx.fillRect(bx, by, bw * ratio, 6);
 
-      if (s.hasTower && !s.armorBroken) {
-        ctx.fillStyle = '#e8d5a3';
+      if (!s.armorBroken) {
+        ctx.fillStyle = s.isMothership ? '#ffd43b' : '#e0f2fe';
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('重甲', s.x, by - 4);
+        ctx.fillText(s.isMothership ? '母舰·重甲' : (s.hasTower ? '重甲' : '铁甲'), s.x, by - 4);
       }
     }
   }
