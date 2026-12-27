@@ -76,12 +76,12 @@ class Game {
     this.hitStopTimer = 0;
     this.screenFlash = 0;
 
-    // 城墙固定炮塔（挑战模式分列中央城墙左右两侧）
+    // 城墙固定炮塔（挑战模式分列中央城墙左右两侧，略高于垛口不遮挡）
     const dual = this.isDualSea();
     this.turrets = AC.CONFIG.TURRET_SLOTS.map((slot, idx) => ({
       ...slot,
       x: dual ? (idx === 0 ? AC.CONFIG.DUAL_WALL_RIGHT_X - 24 : AC.CONFIG.DUAL_WALL_LEFT_X + 24) : slot.x,
-      y: dual ? 300 : slot.y,
+      y: dual ? 290 : slot.y,
       built: idx === 0,
       destroyed: false,
       level: idx === 0 ? 1 : 0,
