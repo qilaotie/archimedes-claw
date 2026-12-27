@@ -749,3 +749,37 @@ body.skin-pottery #btn-mob-primary {
   border-color: #f5c396;
   color: #14100d;
 }
+
+.citadel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.citadel-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 5px;
+  background: linear-gradient(180deg, #4b341e, #2b1d10);
+  border: 1.5px solid #c69a4b;
+  border-radius: 10px;
+  padding: 9px 10px;
+  color: #f7ebd2;
+}
+
+.citadel-card.cannot-afford { opacity: 0.56; }
+.citadel-card.maxed { border-color: #8ce99a; }
+.citadel-head { display: flex; align-items: center; gap: 7px; }
+.citadel-icon { font-size: 22px; }
+.citadel-name { font-size: 13px; font-weight: 800; color: #ffe396; }
+.citadel-pips { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 10px; color: #d6c097; }
+.citadel-pips .pip { width: 8px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+.citadel-pips .pip.on { background: #ffd43b; }
+.citadel-desc { font-size: 10.5px; line-height: 1.38; color: #e6d5b8; }
+
+body.skin-pottery .citadel-card {
+  background: rgba(20, 15, 12, 0.94);
+  border-color: #d97c46;
+}
