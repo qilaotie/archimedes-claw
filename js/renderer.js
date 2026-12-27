@@ -1210,6 +1210,19 @@ class GameRenderer {
   }
 
   _drawFriendlyProjectile(ctx, p) {
+    // 投石机高抛物线尾迹，让拱形弹道一目了然
+    if (p.kind === 'onager' && p.trail && p.trail.length > 1) {
+      ctx.save();
+      for (let i = 0; i < p.trail.length; i++) {
+        const u = (i + 1) / p.trail.length;
+        ctx.fillStyle = `rgba(235, 224, 198, ${u * 0.42})`;
+        ctx.beginPath();
+        ctx.arc(p.trail[i].x, p.trail[i].y, 2 + u * 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(p.x, p.y);
     if (p.kind === 'ballista') {
