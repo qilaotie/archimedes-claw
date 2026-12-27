@@ -1,0 +1,1136 @@
+// 复古手绘地中海木石质感 Canvas 渲染器
+window.AC = window.AC || {};
+
+class GameRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.clouds = [
+      { x: 180, y: 88, s: 1.0, spd: 8 },
+      { x: 520, y: 66, s: 1.35, spd: 6 },
+      { x: 860, y: 108, s: 0.9, spd: 10 },
+      { x: 1120, y: 76, s: 1.15, spd: 7 },
+    ];
+    this.birds = [
+      { x: 420, y: 150, p: 0.2 },
+      { x: 446, y: 138, p: 1.1 },
+      { x: 960, y: 162, p: 2.3 },
+    ];
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.canvas.width = Math.floor(w * dpr);
+    this.canvas.height = Math.floor(h * dpr);
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+
+    // 保持 1280x720 比例铺满视口（略微居中裁切或留边）
+    const scaleX = this.canvas.width / AC.CONFIG.WORLD_W;
+    const scaleY = this.canvas.height / AC.CONFIG.WORLD_H;
+    this.scale = Math.max(scaleX, scaleY);
+    this.offsetX = (this.canvas.width - AC.CONFIG.WORLD_W * this.scale) * 0.5;
+    this.offsetY = (this.canvas.height - AC.CONFIG.WORLD_H * this.scale) * 0.5;
+  }
+
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = this.canvas.width / Math.max(1, rect.width);
+    const cx = (clientX - rect.left) * dpr;
+    const cy = (clientY - rect.top) * dpr;
+    return {
+      x: (cx - this.offsetX) / this.scale,
+      y: (cy - this.offsetY) / this.scale,
+    };
+  }
+
+  render(game) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = '#14334a';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // 屏幕震动
+    const shakeX = game.shakeMag > 0 ? (Math.random() * 2 - 1) * game.shakeMag : 0;
+    const shakeY = game.shakeMag > 0 ? (Math.random() * 2 - 1) * game.shakeMag : 0;
+
+    ctx.translate(this.offsetX + shakeX * this.scale, this.offsetY + shakeY * this.scale);
+    ctx.scale(this.scale, this.scale);
+
+    const t = game.physics.time;
+
+    this._drawSky(ctx, t);
+    this._drawDistantCoast(ctx, t);
+    this._drawBackSea(ctx, game.physics, t);
+
+    // 瞄准辅助虚线（仅在瞄准空闲状态显示）
+    if (game.mode === 'playing' && game.crane.state === 'idle' && game.crane.reloadTimer <= 0) {
+      this._drawAimGuide(ctx, game);
+    }
+
+    // 远景/主体战舰
+    for (let i = 0; i < game.ships.length; i++) {
+      this._drawShipTrail(ctx, game.ships[i]);
+      this._drawShip(ctx, game.ships[i], game, t);
+    }
+
+    // 漂浮火药桶 / 补给箱
+    for (let i = 0; i < game.seaItems.length; i++) {
+      this._drawSeaItem(ctx, game.seaItems[i], t);
+    }
+
+    // 漂浮战利品（木/铁/灵感）
+    for (let i = 0; i < game.loots.length; i++) {
+      this._drawLoot(ctx, game.loots[i], t);
+    }
+
+    // 前景海浪（遮住船底吃水线）
+    this._drawFrontSea(ctx, game.physics, t);
+
+    // 冲击波环
+    this._drawShockwaves(ctx, game.shockwaves);
+
+    // 城墙与希腊器械
+    this._drawSeawall(ctx, game, t);
+    this._drawCrane(ctx, game, t);
+
+    // 聚光铜镜太阳光束
+    if (game.mirrorBeam) {
+      this._drawMirrorBeam(ctx, game.mirrorBeam);
+    }
+
+    // 投射物（火矢）
+    for (let i = 0; i < game.projectiles.length; i++) {
+      this._drawProjectile(ctx, game.projectiles[i]);
+    }
+
+    // 粒子特效
+    this._drawParticles(ctx, game.particles);
+
+    // 浮动文字
+    this._drawFloatingTexts(ctx, game.floatingTexts);
+
+    // 轻微复古纸纹暗角
+    this._drawVignette(ctx, game);
+
+    // 闪屏反馈（爆炸 / 尤里卡 / 过载）
+    if (game.screenFlash > 0) {
+      ctx.fillStyle = `rgba(255, 240, 170, ${game.screenFlash * 0.42})`;
+      ctx.fillRect(0, 0, AC.CONFIG.WORLD_W, AC.CONFIG.WORLD_H);
+    }
+
+    ctx.restore();
+  }
+
+  _drawSky(ctx, t) {
+    const grad = ctx.createLinearGradient(0, 0, 0, AC.CONFIG.SEA_BASE_Y);
+    grad.addColorStop(0, '#c77f45');
+    grad.addColorStop(0.28, '#e8b674');
+    grad.addColorStop(0.62, '#f5dec0');
+    grad.addColorStop(1, '#cde0df');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, AC.CONFIG.WORLD_W, AC.CONFIG.SEA_BASE_Y + 40);
+
+    // 地中海烈阳（用于呼应聚光铜镜）
+    const sunX = 1045;
+    const sunY = 128;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 175);
+    sunGlow.addColorStop(0, 'rgba(255, 249, 214, 0.95)');
+    sunGlow.addColorStop(0.25, 'rgba(255, 224, 150, 0.45)');
+    sunGlow.addColorStop(1, 'rgba(255, 200, 120, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 175, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff8dc';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 飘动的复古云朵
+    ctx.fillStyle = 'rgba(255, 248, 232, 0.62)';
+    for (const c of this.clouds) {
+      const cx = (c.x + t * c.spd) % (AC.CONFIG.WORLD_W + 260) - 130;
+      ctx.save();
+      ctx.translate(cx, c.y);
+      ctx.scale(c.s, c.s);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 56, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(-28, 6, 36, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(30, 5, 42, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 远方海鸥
+    ctx.strokeStyle = 'rgba(92, 62, 38, 0.55)';
+    ctx.lineWidth = 2;
+    for (const b of this.birds) {
+      const bx = (b.x + t * 22) % (AC.CONFIG.WORLD_W + 120) - 60;
+      const by = b.y + Math.sin(t * 2.5 + b.p) * 6;
+      const wing = Math.sin(t * 7 + b.p) * 5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 9, by + wing);
+      ctx.quadraticCurveTo(bx - 4, by - 5, bx, by);
+      ctx.quadraticCurveTo(bx + 4, by - 5, bx + 9, by + wing);
+      ctx.stroke();
+    }
+  }
+
+  _drawDistantCoast(ctx, t) {
+    // 远山海岸线
+    ctx.fillStyle = 'rgba(138, 122, 102, 0.42)';
+    ctx.beginPath();
+    ctx.moveTo(0, 490);
+    ctx.lineTo(180, 380);
+    ctx.lineTo(350, 415);
+    ctx.lineTo(540, 365);
+    ctx.lineTo(740, 430);
+    ctx.lineTo(940, 395);
+    ctx.lineTo(1160, 440);
+    ctx.lineTo(1280, 425);
+    ctx.lineTo(1280, 560);
+    ctx.lineTo(0, 560);
+    ctx.closePath();
+    ctx.fill();
+
+    // 远景希腊神庙剪影（山岬上）
+    ctx.save();
+    ctx.translate(520, 366);
+    ctx.fillStyle = 'rgba(122, 100, 78, 0.45)';
+    ctx.fillRect(-36, -4, 72, 8);
+    for (let i = -28; i <= 28; i += 14) {
+      ctx.fillRect(i - 2, -26, 4, 22);
+    }
+    ctx.beginPath();
+    ctx.moveTo(-40, -26);
+    ctx.lineTo(0, -40);
+    ctx.lineTo(40, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 海面阳光反射带
+    const shimmerY = AC.CONFIG.SEA_BASE_Y + 6;
+    ctx.fillStyle = 'rgba(255, 232, 168, 0.16)';
+    for (let i = 0; i < 6; i++) {
+      const w = 130 - i * 15 + Math.sin(t * 2.2 + i) * 18;
+      ctx.fillRect(1045 - w * 0.5, shimmerY + i * 16, w, 5);
+    }
+  }
+
+  _drawBackSea(ctx, physics, t) {
+    // 远层海面
+    const grad = ctx.createLinearGradient(0, AC.CONFIG.SEA_BASE_Y - 30, 0, AC.CONFIG.WORLD_H);
+    grad.addColorStop(0, '#2c6f8c');
+    grad.addColorStop(0.35, '#1d5471');
+    grad.addColorStop(1, '#103147');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, AC.CONFIG.WORLD_H);
+    for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 24) {
+      const y = physics.getWaveHeight(x, t) - 10 + Math.sin(x * 0.02 + t * 1.1) * 4;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(AC.CONFIG.WORLD_W, AC.CONFIG.WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  _drawFrontSea(ctx, physics, t) {
+    // 前景主波浪（半透明，略微露船底）
+    const grad = ctx.createLinearGradient(0, AC.CONFIG.SEA_BASE_Y - 12, 0, AC.CONFIG.WORLD_H);
+    grad.addColorStop(0, 'rgba(44, 126, 152, 0.78)');
+    grad.addColorStop(0.28, 'rgba(22, 82, 110, 0.88)');
+    grad.addColorStop(1, 'rgba(11, 41, 61, 0.96)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, AC.CONFIG.WORLD_H);
+    for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 16) {
+      ctx.lineTo(x, physics.getWaveHeight(x, t) + 6);
+    }
+    ctx.lineTo(AC.CONFIG.WORLD_W, AC.CONFIG.WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+
+    // 浪尖手绘白色浪花线
+    ctx.strokeStyle = 'rgba(241, 248, 250, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 14) {
+      const y = physics.getWaveHeight(x, t) + 6;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 浪下第二道波纹
+    ctx.strokeStyle = 'rgba(180, 224, 238, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 20) {
+      const y = physics.getWaveHeight(x + 40, t + 0.6) + 46;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  _drawSeawall(ctx, game, t) {
+    const wx = AC.CONFIG.WALL_RIGHT_X;
+    const topY = AC.CONFIG.WALL_TOP_Y;
+    const towerY = AC.CONFIG.TOWER_TOP_Y;
+
+    // 墙体主石块（温暖石灰岩色）
+    const wallGrad = ctx.createLinearGradient(0, topY, wx, AC.CONFIG.WORLD_H);
+    wallGrad.addColorStop(0, '#c8b08a');
+    wallGrad.addColorStop(0.45, '#a88f69');
+    wallGrad.addColorStop(1, '#6f5c42');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, topY, wx, AC.CONFIG.WORLD_H - topY);
+
+    // 后方高塔（支撑阿基米德之爪）
+    ctx.fillStyle = '#bca27b';
+    ctx.fillRect(108, towerY, 128, topY - towerY + 24);
+    ctx.strokeStyle = '#685239';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(108, towerY, 128, topY - towerY + 24);
+
+    // 城墙垛口（Crenellations）
+    ctx.fillStyle = '#cbb38d';
+    for (let x = 6; x < wx - 8; x += 38) {
+      ctx.fillRect(x, topY - 22, 24, 22);
+      ctx.strokeStyle = '#735b3f';
+      ctx.strokeRect(x, topY - 22, 24, 22);
+    }
+    for (let x = 112; x < 230; x += 32) {
+      ctx.fillRect(x, towerY - 16, 20, 16);
+      ctx.strokeRect(x, towerY - 16, 20, 16);
+    }
+
+    // 砌石纹理线
+    ctx.strokeStyle = 'rgba(92, 72, 48, 0.36)';
+    ctx.lineWidth = 1.6;
+    for (let y = topY + 28; y < AC.CONFIG.WORLD_H; y += 30) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(wx, y);
+      ctx.stroke();
+      const offset = ((y - topY) / 30) % 2 === 0 ? 0 : 24;
+      for (let x = offset; x < wx; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 30);
+        ctx.stroke();
+      }
+    }
+
+    // 城墙右侧石质阴影与海浪水渍
+    ctx.fillStyle = 'rgba(42, 32, 20, 0.25)';
+    ctx.fillRect(wx - 18, topY, 18, AC.CONFIG.WORLD_H - topY);
+    ctx.fillStyle = 'rgba(30, 88, 92, 0.32)';
+    ctx.fillRect(0, AC.CONFIG.SEA_BASE_Y - 14, wx, AC.CONFIG.WORLD_H - AC.CONFIG.SEA_BASE_Y + 14);
+
+    // 拱门洞（叙拉古水闸）
+    ctx.fillStyle = '#3b2e22';
+    ctx.beginPath();
+    ctx.arc(92, AC.CONFIG.SEA_BASE_Y - 10, 32, Math.PI, 0);
+    ctx.lineTo(124, AC.CONFIG.SEA_BASE_Y + 40);
+    ctx.lineTo(60, AC.CONFIG.SEA_BASE_Y + 40);
+    ctx.closePath();
+    ctx.fill();
+
+    // 飘扬的叙拉古旗帜
+    const flagX = 48;
+    const flagY = topY - 82;
+    ctx.strokeStyle = '#5a3d22';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(flagX, topY - 22);
+    ctx.lineTo(flagX, flagY);
+    ctx.stroke();
+
+    const wave = Math.sin(t * 4.8) * 5;
+    ctx.fillStyle = '#1e6091';
+    ctx.beginPath();
+    ctx.moveTo(flagX, flagY);
+    ctx.quadraticCurveTo(flagX + 26, flagY - 6 + wave, flagX + 52, flagY + 6 + wave * 0.6);
+    ctx.lineTo(flagX + 46, flagY + 28 + wave * 0.6);
+    ctx.quadraticCurveTo(flagX + 22, flagY + 22 + wave, flagX, flagY + 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#e7c16a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 城墙火盆
+    ctx.fillStyle = '#403429';
+    ctx.fillRect(228, topY - 10, 18, 10);
+    const flicker = 7 + Math.sin(t * 14) * 3;
+    ctx.fillStyle = '#ff982b';
+    ctx.beginPath();
+    ctx.arc(237, topY - 14, flicker, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 受伤裂缝（城墙耐久低于 70% 时显示）
+    const hpRatio = game.wallHp / game.wallMaxHp;
+    if (hpRatio < 0.72) {
+      ctx.strokeStyle = 'rgba(42, 28, 18, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(wx - 6, topY + 70);
+      ctx.lineTo(wx - 42, topY + 108);
+      ctx.lineTo(wx - 28, topY + 145);
+      if (hpRatio < 0.42) {
+        ctx.lineTo(wx - 74, topY + 190);
+        ctx.moveTo(wx - 42, topY + 108);
+        ctx.lineTo(wx - 88, topY + 124);
+      }
+      ctx.stroke();
+    }
+
+    // 聚光铜镜阵（位于高塔左侧平台）
+    this._drawBronzeMirrorStand(ctx, game, t);
+  }
+
+  _drawBronzeMirrorStand(ctx, game, t) {
+    const unlocked = (game.upgrades.bronze_mirror || 0) > 0;
+    const mx = 112;
+    const my = AC.CONFIG.TOWER_TOP_Y - 18;
+
+    ctx.save();
+    ctx.translate(mx, my);
+    // 木底座
+    ctx.fillStyle = '#6c4526';
+    ctx.fillRect(-16, -2, 32, 18);
+
+    if (unlocked) {
+      const ready = game.mirrorCooldown <= 0;
+      // 聚光镜面支架
+      ctx.rotate(-0.18 + Math.sin(t * 1.8) * 0.04);
+      ctx.fillStyle = '#8b5e34';
+      ctx.fillRect(-6, -34, 12, 34);
+      // 抛光青铜镜阵（3面弧形铜镜）
+      for (let i = -1; i <= 1; i++) {
+        ctx.save();
+        ctx.translate(i * 12, -32 + Math.abs(i) * 5);
+        ctx.rotate(i * 0.25);
+        ctx.fillStyle = ready ? '#f6d268' : '#b89448';
+        ctx.strokeStyle = '#6d4c1c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (ready) {
+        ctx.fillStyle = `rgba(255, 240, 150, ${0.4 + Math.sin(t * 6) * 0.2})`;
+        ctx.beginPath();
+        ctx.arc(0, -32, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // 未解锁时显示淡淡设计轮廓
+      ctx.strokeStyle = 'rgba(235, 210, 160, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(-14, -42, 28, 38);
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  _drawCrane(ctx, game, t) {
+    const c = game.crane;
+    const px = AC.CONFIG.CRANE_PIVOT_X;
+    const py = AC.CONFIG.CRANE_PIVOT_Y;
+    const tip = game.physics.getBoomTip(c);
+    const cw = game.physics.getCounterweightPos(c);
+
+    // 1. 支撑木质 A 字支架与旋转齿轮
+    ctx.save();
+    ctx.strokeStyle = '#5c381c';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px - 38, AC.CONFIG.TOWER_TOP_Y + 6);
+    ctx.lineTo(px, py - 12);
+    ctx.lineTo(px + 32, AC.CONFIG.TOWER_TOP_Y + 6);
+    ctx.stroke();
+
+    // 大木齿轮
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(c.gearAngle);
+    ctx.fillStyle = '#8b5c34';
+    ctx.strokeStyle = '#472c15';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // 齿牙
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = '#704724';
+      ctx.fillRect(24, -4, 7, 8);
+      ctx.restore();
+    }
+    // 辐条
+    ctx.strokeStyle = '#533318';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * -22, Math.sin(a) * -22);
+      ctx.lineTo(Math.cos(a) * 22, Math.sin(a) * 22);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 扭力弹簧可视化（若已解锁）
+    if ((game.upgrades.torsion_spring || 0) > 0) {
+      const ready = game.springCooldown <= 0;
+      ctx.strokeStyle = ready ? '#f4b942' : '#7f725a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(px, py, 35, 0.3, Math.PI * 1.35);
+      ctx.stroke();
+    }
+
+    // 2. 吊臂本体（巨型木制杠杆）
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(c.boomAngle);
+
+    // 吊臂阴影
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(-124, -5, c.boomLen + 132, 22);
+
+    // 主木梁
+    const beamGrad = ctx.createLinearGradient(0, -12, 0, 12);
+    beamGrad.addColorStop(0, '#9d6a3e');
+    beamGrad.addColorStop(0.5, '#7c502b');
+    beamGrad.addColorStop(1, '#543319');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(-118 - c.counterweightOffset * 28, -11);
+    ctx.lineTo(c.boomLen, -7);
+    ctx.lineTo(c.boomLen, 7);
+    ctx.lineTo(-118 - c.counterweightOffset * 28, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#3d2410';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 铁箍加固环
+    ctx.fillStyle = '#3e4247';
+    for (let x = -70; x < c.boomLen - 20; x += 68) {
+      ctx.fillRect(x, -9, 7, 19);
+    }
+
+    // 吊臂顶端滑轮
+    ctx.fillStyle = '#4f555c';
+    ctx.strokeStyle = '#22262a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(c.boomLen, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. 配重石（悬挂在杠杆后端）
+    ctx.save();
+    ctx.strokeStyle = '#4a3d31';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cw.x, cw.y);
+    ctx.lineTo(cw.x, cw.y + 38);
+    ctx.stroke();
+
+    const cwSize = 20 + (game.upgrades.counterweight || 0) * 4;
+    ctx.fillStyle = '#6f6c66';
+    ctx.strokeStyle = '#3c3934';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cw.x - cwSize, cw.y + 38);
+    ctx.lineTo(cw.x + cwSize, cw.y + 38);
+    ctx.lineTo(cw.x + cwSize * 0.8, cw.y + 38 + cwSize * 1.45);
+    ctx.lineTo(cw.x - cwSize * 0.8, cw.y + 38 + cwSize * 1.45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. 铁链（根据张力变色与抖动！）
+    const maxT = game.getMaxTension();
+    const tRatio = game.tension / maxT;
+    let chainColor = '#2e3338';
+    let chainHighlight = '#6c757d';
+    let jitter = 0;
+
+    if (tRatio >= AC.CONFIG.DANGER_LEVEL) {
+      chainColor = '#d93829';
+      chainHighlight = '#ff9a62';
+      jitter = 3.2;
+    } else if (tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH && c.hookedShips.length > 0) {
+      chainColor = '#b07b1c';
+      chainHighlight = '#f7d56e';
+      jitter = 0.8;
+    }
+
+    if (c.reloadTimer <= 0) {
+      const dx = c.clawX - tip.x;
+      const dy = c.clawY - tip.y;
+      const dist = Math.hypot(dx, dy);
+      const links = Math.max(4, Math.floor(dist / 12));
+      for (let i = 0; i <= links; i++) {
+        const u = i / links;
+        const lx = tip.x + dx * u + (Math.random() - 0.5) * jitter * Math.sin(u * Math.PI);
+        const ly = tip.y + dy * u + (Math.random() - 0.5) * jitter * Math.sin(u * Math.PI);
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang);
+        ctx.strokeStyle = i % 2 === 0 ? chainColor : chainHighlight;
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.2, 3.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. 铁爪本体（含倒刺/双联/希腊火视觉）
+      this._drawClawHead(ctx, c.clawX, c.clawY, c.clawAngle, game, t);
+    } else {
+      // 断链重装提示
+      ctx.fillStyle = '#ff6b57';
+      ctx.font = 'bold 16px "Noto Serif SC", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`铁链重装中 ${c.reloadTimer.toFixed(1)}s`, tip.x, tip.y + 38);
+    }
+
+    // 中心铜轴盖
+    ctx.fillStyle = '#d4a24d';
+    ctx.strokeStyle = '#5f4318';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawClawHead(ctx, x, y, angle, game, t) {
+    const barbed = game.upgrades.barbed_claw || 0;
+    const twin = (game.upgrades.twin_hooks || 0) > 0;
+    const fire = (game.upgrades.greek_fire || 0) > 0;
+    const overcharged = game.sweetCharge >= 2 || game.eurekaTimer > 0;
+    const openSpread = game.crane.hookedShips.length > 0 ? 0.34 : (game.crane.state === 'dropping' ? 0.72 : 0.56);
+
+    const drawSingle = (ox) => {
+      ctx.save();
+      ctx.translate(x + ox, y);
+      ctx.rotate(angle);
+
+      // 过载 / 尤里卡金色光环
+      if (overcharged) {
+        const og = ctx.createRadialGradient(0, 14, 4, 0, 14, 38);
+        og.addColorStop(0, 'rgba(255, 232, 102, 0.85)');
+        og.addColorStop(1, 'rgba(255, 200, 40, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(0, 14, 38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 希腊火油光晕
+      if (fire) {
+        const g = ctx.createRadialGradient(0, 12, 2, 0, 12, 26);
+        g.addColorStop(0, 'rgba(255, 145, 35, 0.78)');
+        g.addColorStop(1, 'rgba(255, 80, 20, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 12, 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 铁环
+      ctx.fillStyle = '#3c4146';
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 左右爪臂
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.rotate(side * openSpread);
+        ctx.strokeStyle = fire ? '#753118' : '#2d3238';
+        ctx.lineWidth = 5.5 + (barbed > 0 ? 1 : 0);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.quadraticCurveTo(side * 22, 18, side * 12, 34);
+        ctx.stroke();
+
+        // 爪尖与倒刺
+        ctx.fillStyle = fire ? '#ff9838' : '#adb5bd';
+        ctx.beginPath();
+        ctx.moveTo(side * 12, 34);
+        ctx.lineTo(side * 6, 26);
+        ctx.lineTo(side * 17, 26);
+        ctx.closePath();
+        ctx.fill();
+
+        if (barbed > 0) {
+          ctx.beginPath();
+          ctx.moveTo(side * 16, 24);
+          ctx.lineTo(side * 24, 21);
+          ctx.lineTo(side * 14, 17);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    };
+
+    if (twin) {
+      drawSingle(-14);
+      drawSingle(14);
+    } else {
+      drawSingle(0);
+    }
+  }
+
+  _drawAimGuide(ctx, game) {
+    const tip = game.physics.getBoomTip(game.crane);
+    const radius = game.getGrabRadius();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 241, 194, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(game.crane.clawX, game.crane.clawY + 26);
+    ctx.lineTo(game.crane.clawX, AC.CONFIG.SEA_BASE_Y + 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 落点提示圈
+    ctx.strokeStyle = 'rgba(255, 214, 102, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(game.crane.clawX, game.physics.getWaveHeight(game.crane.clawX) + 4, radius * 0.9, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawShip(ctx, s, game, t) {
+    ctx.save();
+    ctx.globalAlpha = s.alpha === undefined ? 1 : s.alpha;
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.angle);
+
+    const hw = s.width * 0.5;
+    const hh = s.height * 0.5;
+
+    // 船帆与桅杆
+    if (!s.sailBurned) {
+      ctx.strokeStyle = '#4e331b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-4, -hh + 2);
+      ctx.lineTo(-4, -hh - (s.hasTower ? 68 : 54));
+      ctx.stroke();
+
+      // 鼓风船帆
+      const billow = Math.sin(t * 2.8 + s.id) * 4;
+      ctx.fillStyle = s.burnTimer > 0 ? '#8c3f26' : s.colorSail;
+      ctx.beginPath();
+      ctx.moveTo(-2, -hh - (s.hasTower ? 62 : 48));
+      ctx.quadraticCurveTo(-24 - billow, -hh - 28, -4, -hh - 10);
+      ctx.lineTo(18, -hh - 14);
+      ctx.quadraticCurveTo(0 - billow, -hh - 32, 16, -hh - (s.hasTower ? 58 : 44));
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#755c3c';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 罗马红条纹
+      ctx.strokeStyle = s.stripeColor;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-8, -hh - 30);
+      ctx.lineTo(10, -hh - 32);
+      ctx.stroke();
+    }
+
+    // 重装塔舰：木制攻城塔
+    if (s.hasTower) {
+      ctx.fillStyle = s.armorBroken ? '#523c2c' : '#6c4d35';
+      ctx.strokeStyle = s.armorBroken ? '#2a1d14' : '#c9a66b';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-16, -hh - 42, 48, 42);
+      ctx.strokeRect(-16, -hh - 42, 48, 42);
+      // 盾牌饰板
+      ctx.fillStyle = '#99281f';
+      for (let sx = -8; sx <= 22; sx += 15) {
+        ctx.beginPath();
+        ctx.arc(sx, -hh - 22, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (s.armorBroken) {
+        // 破甲裂缝
+        ctx.strokeStyle = '#ff9838';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -hh - 38);
+        ctx.lineTo(12, -hh - 16);
+        ctx.lineTo(24, -hh - 6);
+        ctx.stroke();
+      }
+    }
+
+    // 攻城云梯舰：木梯
+    if (s.hasLadder && !s.ladderBroken) {
+      ctx.save();
+      ctx.translate(-hw + 12, -hh + 4);
+      const ladderAng = s.atWall ? -0.92 : -0.62;
+      ctx.rotate(ladderAng);
+      ctx.strokeStyle = '#9c6e3b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(0, -s.ladderLength);
+      ctx.moveTo(14, -5);
+      ctx.lineTo(14, -s.ladderLength);
+      ctx.stroke();
+      // 横档
+      ctx.lineWidth = 2.5;
+      for (let ry = -18; ry > -s.ladderLength; ry -= 18) {
+        ctx.beginPath();
+        ctx.moveTo(0, ry);
+        ctx.lineTo(14, ry);
+        ctx.stroke();
+      }
+      // 贴墙后显示可拽断提示光环
+      if (s.atWall && !s.hooked) {
+        ctx.strokeStyle = `rgba(255, 224, 102, ${0.55 + Math.sin(t * 9) * 0.35})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(7, -s.ladderLength * 0.72, 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 工兵船：船头小型弩炮
+    if (s.isSapper) {
+      ctx.fillStyle = '#3f3833';
+      ctx.fillRect(-hw + 12, -hh - 14, 18, 12);
+      ctx.strokeStyle = '#b98f49';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-hw + 6, -hh - 12);
+      ctx.lineTo(-hw + 26, -hh - 18);
+      ctx.stroke();
+    }
+
+    // 划桨动画
+    if (!s.hooked && !s.thrown) {
+      ctx.strokeStyle = '#5c3c20';
+      ctx.lineWidth = 2.5;
+      const oarCount = s.type === 'skiff' ? 3 : s.type === 'tower' ? 6 : 4;
+      for (let i = 0; i < oarCount; i++) {
+        const ox = -hw + 24 + (i / Math.max(1, oarCount - 1)) * (s.width - 48);
+        const swing = Math.sin(t * 6.5 + i * 0.8 + s.id) * 10;
+        ctx.beginPath();
+        ctx.moveTo(ox, 4);
+        ctx.lineTo(ox + swing, hh + 14);
+        ctx.stroke();
+      }
+    }
+
+    // 船体主木壳
+    ctx.fillStyle = s.colorHull;
+    ctx.beginPath();
+    ctx.moveTo(-hw - 8, -hh + 2);  // 船头撞角
+    ctx.lineTo(-hw + 10, hh);
+    ctx.lineTo(hw - 12, hh);
+    ctx.lineTo(hw + 6, -hh - 6);   // 高翘船尾
+    ctx.lineTo(hw - 6, -hh + 2);
+    ctx.lineTo(-hw + 6, -hh + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2e1b0d';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 青铜撞角
+    ctx.fillStyle = '#c89b43';
+    ctx.beginPath();
+    ctx.moveTo(-hw - 16, 4);
+    ctx.lineTo(-hw + 2, -2);
+    ctx.lineTo(-hw + 4, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // 船舷饰条与小盾牌
+    ctx.strokeStyle = s.colorTrim;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-hw + 4, -hh + 6);
+    ctx.lineTo(hw - 6, -hh + 6);
+    ctx.stroke();
+
+    // 着火视觉
+    if (s.burnTimer > 0) {
+      for (let f = 0; f < 3; f++) {
+        const fx = -16 + f * 18 + Math.sin(t * 15 + f) * 3;
+        const fy = -hh - 6 - Math.abs(Math.sin(t * 12 + f * 2)) * 12;
+        ctx.fillStyle = f % 2 === 0 ? '#ff6d1f' : '#ffd147';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 7 + Math.sin(t * 18 + f) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+
+    // 血条（仅受伤或塔舰显示）
+    if (!s.sinking && (s.hp < s.maxHp || s.hasTower || s.hasLadder)) {
+      const bw = Math.max(46, s.width * 0.62);
+      const bx = s.x - bw * 0.5;
+      const by = s.y - s.height - (s.hasTower ? 58 : 44);
+      ctx.fillStyle = 'rgba(20, 16, 12, 0.72)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, 8);
+      const ratio = Math.max(0, s.hp / s.maxHp);
+      ctx.fillStyle = s.armorBroken ? '#ff9f43' : (ratio > 0.5 ? '#66c959' : ratio > 0.25 ? '#f5b041' : '#e74c3c');
+      ctx.fillRect(bx, by, bw * ratio, 6);
+
+      if (s.hasTower && !s.armorBroken) {
+        ctx.fillStyle = '#e8d5a3';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('重甲', s.x, by - 4);
+      }
+    }
+  }
+
+  _drawMirrorBeam(ctx, beam) {
+    ctx.save();
+    const alpha = Math.min(1, beam.timer / beam.maxTimer * 2);
+    // 外层光晕
+    ctx.strokeStyle = `rgba(255, 210, 80, ${alpha * 0.45})`;
+    ctx.lineWidth = 28;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(beam.x1, beam.y1);
+    ctx.lineTo(beam.x2, beam.y2);
+    ctx.stroke();
+
+    // 核心白炽太阳光
+    ctx.strokeStyle = `rgba(255, 252, 224, ${alpha * 0.92})`;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(beam.x1, beam.y1);
+    ctx.lineTo(beam.x2, beam.y2);
+    ctx.stroke();
+
+    // 命中点爆闪
+    ctx.fillStyle = `rgba(255, 232, 120, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(beam.x2, beam.y2, 28 + (1 - alpha) * 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawProjectile(ctx, p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.atan2(p.vy, p.vx));
+    ctx.strokeStyle = '#4a3118';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(10, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#ff6b1a';
+    ctx.beginPath();
+    ctx.arc(10, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawParticles(ctx, particles) {
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle || 0);
+      if (p.shape === 'splinter') {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size, -p.size * 0.3, p.size * 2, p.size * 0.6);
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawFloatingTexts(ctx, texts) {
+    for (let i = 0; i < texts.length; i++) {
+      const ft = texts[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife * 1.4));
+      ctx.font = `bold ${ft.size || 20}px "Noto Serif SC", Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(28, 18, 10, 0.85)';
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color || '#ffe89e';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  _drawVignette(ctx, game) {
+    const grad = ctx.createRadialGradient(
+      AC.CONFIG.WORLD_W * 0.5, AC.CONFIG.WORLD_H * 0.5, AC.CONFIG.WORLD_W * 0.34,
+      AC.CONFIG.WORLD_W * 0.5, AC.CONFIG.WORLD_H * 0.5, AC.CONFIG.WORLD_W * 0.68
+    );
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    if (game && game.eurekaTimer > 0) {
+      grad.addColorStop(1, 'rgba(255, 204, 64, 0.42)');
+    } else if (game && game.tension / game.getMaxTension() >= AC.CONFIG.DANGER_LEVEL && game.crane.hookedShips.length > 0) {
+      grad.addColorStop(1, 'rgba(215, 45, 30, 0.44)');
+    } else {
+      grad.addColorStop(1, 'rgba(32, 20, 10, 0.32)');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, AC.CONFIG.WORLD_W, AC.CONFIG.WORLD_H);
+  }
+
+  _drawShipTrail(ctx, s) {
+    if (!s.trail || s.trail.length < 2) return;
+    ctx.save();
+    for (let i = 0; i < s.trail.length; i++) {
+      const pt = s.trail[i];
+      const u = (i + 1) / s.trail.length;
+      ctx.fillStyle = s.overcharged
+        ? `rgba(255, 224, 96, ${u * 0.45})`
+        : `rgba(255, 175, 95, ${u * 0.28})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r * u, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawSeaItem(ctx, it, t) {
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.rotate(it.angle || 0);
+    if (it.kind === 'fire_barrel') {
+      // 发光提示圈
+      const pulse = 24 + Math.sin(t * 7) * 4;
+      ctx.fillStyle = 'rgba(255, 110, 35, 0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 火药桶本体
+      ctx.fillStyle = '#8b2f1c';
+      ctx.strokeStyle = '#3b1912';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -17, 28, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // 铁箍
+      ctx.fillStyle = '#2d3238';
+      ctx.fillRect(-15, -9, 30, 4);
+      ctx.fillRect(-15, 6, 30, 4);
+
+      // 火焰标记
+      ctx.fillStyle = '#ffd43b';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('火', 0, 5);
+    } else {
+      // 补给箱
+      ctx.fillStyle = 'rgba(120, 230, 145, 0.24)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 24 + Math.sin(t * 5) * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#9e6b3b';
+      ctx.strokeStyle = '#472c15';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-16, -14, 32, 28);
+      ctx.strokeRect(-16, -14, 32, 28);
+
+      ctx.fillStyle = '#8ce99a';
+      ctx.fillRect(-3, -8, 6, 16);
+      ctx.fillRect(-8, -3, 16, 6);
+    }
+    ctx.restore();
+  }
+
+  _drawLoot(ctx, l, t) {
+    ctx.save();
+    ctx.translate(l.x, l.y);
+    const glow = 14 + Math.sin(t * 6 + l.bobPhase) * 2;
+    ctx.fillStyle = l.kind === 'ingenuity'
+      ? 'rgba(255, 224, 102, 0.35)'
+      : l.kind === 'iron'
+        ? 'rgba(195, 205, 215, 0.3)'
+        : 'rgba(218, 165, 112, 0.3)';
+    ctx.beginPath();
+    ctx.arc(0, 0, glow, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = l.color;
+    ctx.strokeStyle = '#2d1e12';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#1f140c';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(l.icon, 0, 4);
+    ctx.restore();
+  }
+
+  _drawShockwaves(ctx, shockwaves) {
+    for (let i = 0; i < shockwaves.length; i++) {
+      const sw = shockwaves[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 5 * (sw.life / sw.maxLife) + 1;
+      ctx.beginPath();
+      ctx.ellipse(sw.x, sw.y, sw.r, sw.r * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+AC.GameRenderer = GameRenderer;
