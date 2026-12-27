@@ -65,18 +65,22 @@ class PhysicsWorld {
 
   // 计算起重机吊臂尖端坐标
   getBoomTip(crane) {
+    const px = crane.pivotX !== undefined ? crane.pivotX : AC.CONFIG.CRANE_PIVOT_X;
+    const py = crane.pivotY !== undefined ? crane.pivotY : AC.CONFIG.CRANE_PIVOT_Y;
     return {
-      x: AC.CONFIG.CRANE_PIVOT_X + Math.cos(crane.boomAngle) * crane.boomLen,
-      y: AC.CONFIG.CRANE_PIVOT_Y + Math.sin(crane.boomAngle) * crane.boomLen,
+      x: px + Math.cos(crane.boomAngle) * crane.boomLen,
+      y: py + Math.sin(crane.boomAngle) * crane.boomLen,
     };
   }
 
   // 计算吊臂后端配重石位置
   getCounterweightPos(crane) {
-    const backLen = 96 + crane.counterweightOffset * 28;
+    const px = crane.pivotX !== undefined ? crane.pivotX : AC.CONFIG.CRANE_PIVOT_X;
+    const py = crane.pivotY !== undefined ? crane.pivotY : AC.CONFIG.CRANE_PIVOT_Y;
+    const backLen = 90 + crane.counterweightOffset * 26;
     return {
-      x: AC.CONFIG.CRANE_PIVOT_X - Math.cos(crane.boomAngle) * backLen,
-      y: AC.CONFIG.CRANE_PIVOT_Y - Math.sin(crane.boomAngle) * backLen,
+      x: px - Math.cos(crane.boomAngle) * backLen,
+      y: py - Math.sin(crane.boomAngle) * backLen,
     };
   }
 
@@ -148,8 +152,13 @@ class PhysicsWorld {
       crane.clawVx += tipVx * 0.012 / Math.sqrt(totalMass);
     }
 
-    // 防止穿入城墙或海底
-    if (crane.clawX < AC.CONFIG.WALL_RIGHT_X + 18) {
+    // 防止穿入城墙或海底（双海模式下允许吊臂跨过中央城墙左右甩动！）
+    if (crane.dualSea) {
+      if (crane.clawX < 24) {
+        crane.clawX = 24;
+        crane.clawVx = Math.abs(crane.clawVx) * 0.35;
+      }
+    } else if (crane.clawX < AC.CONFIG.WALL_RIGHT_X + 18) {
       crane.clawX = AC.CONFIG.WALL_RIGHT_X + 18;
       crane.clawVx = Math.abs(crane.clawVx) * 0.35;
     }
@@ -230,21 +239,29 @@ class PhysicsWorld {
       ship.angle += (targetAngle - ship.angle) * Math.min(1, dt * 7.5);
       ship.angVel = 0;
 
-      // 正常航行逻辑
-      const stopX = AC.CONFIG.WALL_RIGHT_X + ship.width * 0.5 + 14;
+      // 正常航行逻辑（支持左海 dir=+1 与右海 dir=-1）
+      const dir = ship.dir || -1; // -1: 从右向左, +1: 从左向右
+      const stopX = ship.dualSea
+        ? (dir === -1 ? AC.CONFIG.DUAL_WALL_RIGHT_X + ship.width * 0.5 + 12 : AC.CONFIG.DUAL_WALL_LEFT_X - ship.width * 0.5 - 12)
+        : (AC.CONFIG.WALL_RIGHT_X + ship.width * 0.5 + 14);
+
       if (ship.isSapper) {
-        if (ship.x > ship.preferredRange) {
-          ship.vx += (-ship.speed - ship.vx) * Math.min(1, dt * 2.8);
+        const shouldMove = dir === -1 ? ship.x > ship.preferredRange : ship.x < ship.preferredRange;
+        if (shouldMove) {
+          ship.vx += (dir * ship.speed - ship.vx) * Math.min(1, dt * 2.8);
         } else {
           ship.vx *= Math.pow(AC.CONFIG.WATER_DRAG_X, dt * 60);
         }
-      } else if (ship.x > stopX) {
-        ship.vx += (-ship.speed - ship.vx) * Math.min(1, dt * 2.6);
-        ship.atWall = false;
       } else {
-        ship.x = stopX;
-        ship.vx = 0;
-        ship.atWall = true;
+        const notAtWall = dir === -1 ? ship.x > stopX : ship.x < stopX;
+        if (notAtWall) {
+          ship.vx += (dir * ship.speed - ship.vx) * Math.min(1, dt * 2.6);
+          ship.atWall = false;
+        } else {
+          ship.x = stopX;
+          ship.vx = 0;
+          ship.atWall = true;
+        }
       }
 
       ship.x += ship.vx * dt;
@@ -259,22 +276,40 @@ class PhysicsWorld {
     }
 
     // 边界控制
-    const minX = AC.CONFIG.WALL_RIGHT_X + ship.width * 0.48;
-    if (ship.x < minX) {
-      ship.x = minX;
-      if (ship.thrown && ship.vx < -90) {
-        // 撞上城墙反弹（若被往左甩）
-        ship.vx = Math.abs(ship.vx) * 0.45;
-      } else {
-        ship.vx = Math.max(0, ship.vx);
+    if (ship.dualSea) {
+      // 抛出画面左侧或右侧外海都算击退！
+      if (ship.x < -140 || ship.x > AC.CONFIG.WORLD_W + 140) {
+        if (ship.thrown && callbacks && callbacks.onEjectOutOfSea) {
+          callbacks.onEjectOutOfSea(ship);
+        }
       }
-    }
-    if (ship.x > AC.CONFIG.WORLD_W + 140) {
-      // 被弹射出外海直接击沉/击溃！
-      if (ship.thrown && callbacks && callbacks.onEjectOutOfSea) {
-        callbacks.onEjectOutOfSea(ship);
-      } else {
-        ship.x = AC.CONFIG.WORLD_W + 120;
+      // 未被抛高时防止穿过中央城墙
+      if (!ship.thrown) {
+        const dir = ship.dir || -1;
+        if (dir === -1 && ship.x < AC.CONFIG.DUAL_WALL_RIGHT_X + ship.width * 0.48) {
+          ship.x = AC.CONFIG.DUAL_WALL_RIGHT_X + ship.width * 0.48;
+          ship.vx = Math.max(0, ship.vx);
+        } else if (dir === 1 && ship.x > AC.CONFIG.DUAL_WALL_LEFT_X - ship.width * 0.48) {
+          ship.x = AC.CONFIG.DUAL_WALL_LEFT_X - ship.width * 0.48;
+          ship.vx = Math.min(0, ship.vx);
+        }
+      }
+    } else {
+      const minX = AC.CONFIG.WALL_RIGHT_X + ship.width * 0.48;
+      if (ship.x < minX) {
+        ship.x = minX;
+        if (ship.thrown && ship.vx < -90) {
+          ship.vx = Math.abs(ship.vx) * 0.45;
+        } else {
+          ship.vx = Math.max(0, ship.vx);
+        }
+      }
+      if (ship.x > AC.CONFIG.WORLD_W + 140) {
+        if (ship.thrown && callbacks && callbacks.onEjectOutOfSea) {
+          callbacks.onEjectOutOfSea(ship);
+        } else {
+          ship.x = AC.CONFIG.WORLD_W + 120;
+        }
       }
     }
   }
