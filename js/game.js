@@ -12,6 +12,7 @@ class Game {
     this.difficulty = 'normal'; // easy | normal | challenge
     this.hellMode = false; // 地狱模式独立开关
     this.startWaveNum = 1; // 隐藏选关器起始波次
+    this.skin = 'classic'; // classic | pottery (古希腊黑绘陶瓶)
     this.lastTime = 0;
     this.rafId = null;
 
@@ -161,6 +162,18 @@ class Game {
 
   setHellMode(enabled) {
     this.hellMode = Boolean(enabled);
+  }
+
+  setSkin(skinId) {
+    this.skin = skinId === 'pottery' ? 'pottery' : 'classic';
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('skin-pottery', this.skin === 'pottery');
+    }
+    try { localStorage.setItem('ac_skin', this.skin); } catch (_) {}
+  }
+
+  isPottery() {
+    return this.skin === 'pottery';
   }
 
   getDiff() {
