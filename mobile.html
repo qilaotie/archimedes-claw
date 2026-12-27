@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261228b" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228c" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -134,6 +134,19 @@
     </div>
   </section>
 
+  <!-- 叙拉古主城模块升级面板（轻点主城石墙进入） -->
+  <section id="overlay-citadel" class="overlay hidden">
+    <div class="panel citadel-panel">
+      <h2 style="font-size:20px;color:#ffe08a;">🏛️ 叙拉古主城 · 模块升级</h2>
+      <div id="citadel-res" class="workshop-res"></div>
+      <div id="citadel-grid" class="citadel-grid"></div>
+      <div class="modal-actions-row" style="margin-top:12px;">
+        <button id="btn-citadel-repair" class="secondary-btn">🪵 修墙 (20木)</button>
+        <button id="btn-citadel-close" class="cta-btn">返回战场</button>
+      </div>
+    </div>
+  </section>
+
   <!-- 暂停与主菜单合二为一 -->
   <section id="overlay-pause" class="overlay hidden">
     <div class="panel" style="max-width:340px;">
@@ -164,13 +177,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228b"></script>
-  <script src="js/audio.js?v=20261228b"></script>
-  <script src="js/physics.js?v=20261228b"></script>
-  <script src="js/renderer.js?v=20261228b"></script>
-  <script src="js/ui.js?v=20261228b"></script>
-  <script src="js/game.js?v=20261228b"></script>
-  <script src="js/mobile.js?v=20261228b"></script>
+  <script src="js/config.js?v=20261228c"></script>
+  <script src="js/audio.js?v=20261228c"></script>
+  <script src="js/physics.js?v=20261228c"></script>
+  <script src="js/renderer.js?v=20261228c"></script>
+  <script src="js/ui.js?v=20261228c"></script>
+  <script src="js/game.js?v=20261228c"></script>
+  <script src="js/mobile.js?v=20261228c"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
