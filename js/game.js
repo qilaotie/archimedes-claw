@@ -225,6 +225,12 @@ class Game {
     }
   }
 
+  returnToTitle() {
+    this.resetState();
+    this.mode = 'title';
+    this.ui.showTitle();
+  }
+
   startWave(waveNum) {
     this.wave = waveNum;
     const diff = this.getDiff();
