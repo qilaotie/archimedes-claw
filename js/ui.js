@@ -1,0 +1,225 @@
+// HUD 与工坊升级界面控制（含资源价格校验、免费打捞保底、尤里卡与即时修墙）
+window.AC = window.AC || {};
+
+class GameUI {
+  constructor() {
+    this.el = {
+      wood: document.getElementById('res-wood'),
+      iron: document.getElementById('res-iron'),
+      ingenuity: document.getElementById('res-ingenuity'),
+      score: document.getElementById('res-score'),
+      wallBar: document.getElementById('wall-hp-fill'),
+      wallText: document.getElementById('wall-hp-text'),
+      waveLabel: document.getElementById('wave-label'),
+      tensionFill: document.getElementById('tension-fill'),
+      tensionText: document.getElementById('tension-text'),
+      sweetHint: document.getElementById('sweet-hint'),
+      tensionWrap: document.getElementById('tension-wrap'),
+      btnEureka: document.getElementById('btn-eureka'),
+      eurekaSub: document.getElementById('eureka-sub'),
+      btnRepair: document.getElementById('btn-repair'),
+      btnMirror: document.getElementById('btn-mirror'),
+      mirrorSub: document.getElementById('mirror-sub'),
+      btnSpring: document.getElementById('btn-spring'),
+      springSub: document.getElementById('spring-sub'),
+      btnRelease: document.getElementById('btn-release'),
+      btnMute: document.getElementById('btn-mute'),
+      btnSalvage: document.getElementById('btn-salvage'),
+      workshopRes: document.getElementById('workshop-res'),
+      toast: document.getElementById('toast'),
+      titleOverlay: document.getElementById('overlay-title'),
+      upgradeOverlay: document.getElementById('overlay-upgrade'),
+      upgradeCards: document.getElementById('upgrade-cards'),
+      pauseOverlay: document.getElementById('overlay-pause'),
+      endOverlay: document.getElementById('overlay-end'),
+      endTitle: document.getElementById('end-title'),
+      endSubtitle: document.getElementById('end-subtitle'),
+      endStats: document.getElementById('end-stats'),
+    };
+    this.toastTimer = null;
+  }
+
+  bindGame(game) {
+    this.game = game;
+
+    document.getElementById('btn-start').addEventListener('click', () => game.startNewGame());
+    document.getElementById('btn-restart').addEventListener('click', () => game.startNewGame());
+    document.getElementById('btn-resume').addEventListener('click', () => game.togglePause());
+    document.getElementById('btn-pause').addEventListener('click', () => game.togglePause());
+
+    this.el.btnEureka.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.triggerEureka();
+    });
+    this.el.btnRepair.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.repairWallInstant();
+    });
+    this.el.btnRelease.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.releaseOrExecute();
+    });
+    this.el.btnMirror.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.triggerMirrorBeam();
+    });
+    this.el.btnSpring.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.triggerTorsionSpring();
+    });
+    this.el.btnSalvage.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.applyFreeSalvage();
+    });
+    this.el.btnMute.addEventListener('click', () => {
+      const muted = AC.sound.toggleMute();
+      this.el.btnMute.textContent = muted ? '🔇' : '🔊';
+    });
+  }
+
+  hideAllOverlays() {
+    this.el.titleOverlay.classList.add('hidden');
+    this.el.upgradeOverlay.classList.add('hidden');
+    this.el.pauseOverlay.classList.add('hidden');
+    this.el.endOverlay.classList.add('hidden');
+  }
+
+  showPause(visible) {
+    this.el.pauseOverlay.classList.toggle('hidden', !visible);
+  }
+
+  updateWaveBanner(text) {
+    this.el.waveLabel.textContent = text;
+  }
+
+  showToast(msg, seconds = 2.8) {
+    this.el.toast.textContent = msg;
+    this.el.toast.classList.add('show');
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.el.toast.classList.remove('show');
+    }, seconds * 1000);
+  }
+
+  _formatCost(costObj) {
+    if (!costObj) return '免费';
+    const labels = { wood: '🪵', iron: '⛓️', ingenuity: '💡' };
+    const names = { wood: '木', iron: '铁', ingenuity: '灵感' };
+    return Object.entries(costObj).map(([k, v]) => `${labels[k] || ''} ${v}${names[k] || k}`).join(' + ');
+  }
+
+  updateHUD(game) {
+    this.el.wood.textContent = game.resources.wood;
+    this.el.iron.textContent = game.resources.iron;
+    this.el.ingenuity.textContent = game.resources.ingenuity;
+    this.el.score.textContent = game.score;
+
+    const wallRatio = Math.max(0, Math.min(1, game.wallHp / game.wallMaxHp));
+    this.el.wallBar.style.width = `${(wallRatio * 100).toFixed(1)}%`;
+    this.el.wallBar.style.background = wallRatio > 0.5
+      ? 'linear-gradient(90deg, #58a64e, #9ad65d)'
+      : wallRatio > 0.25
+        ? 'linear-gradient(90deg, #d4892a, #f2c44d)'
+        : 'linear-gradient(90deg, #a62b22, #e85d4a)';
+    this.el.wallText.textContent = `${Math.ceil(game.wallHp)} / ${game.wallMaxHp}`;
+
+    // 张力条
+    const maxT = game.getMaxTension();
+    const tRatio = Math.max(0, Math.min(1, game.tension / maxT));
+    this.el.tensionFill.style.width = `${(tRatio * 100).toFixed(1)}%`;
+    this.el.tensionWrap.classList.toggle('danger', tRatio >= AC.CONFIG.DANGER_LEVEL && game.eurekaTimer <= 0);
+    this.el.tensionWrap.classList.toggle('sweet', (tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH && game.crane.hookedShips.length > 0) || game.sweetCharge >= 2);
+    this.el.tensionText.textContent = game.eurekaTimer > 0
+      ? `无限张力 ${game.eurekaTimer.toFixed(1)}s`
+      : game.crane.reloadTimer > 0
+        ? `重装中 ${game.crane.reloadTimer.toFixed(1)}s`
+        : `张力 ${Math.round(game.tension)} / ${Math.round(maxT)}`;
+    this.el.sweetHint.textContent = game.sweetCharge >= 2
+      ? '⚡ 过载重甩就绪!'
+      : game.sweetCharge === 1
+        ? '蓄力 1/2 再点一次!'
+        : '金色甜区连按2次过载';
+
+    // 尤里卡按钮
+    const eurekaReady = game.eureka >= 100 && game.eurekaTimer <= 0;
+    this.el.btnEureka.disabled = !eurekaReady;
+    this.el.btnEureka.classList.toggle('ready', eurekaReady);
+    this.el.btnEureka.classList.toggle('active-mode', game.eurekaTimer > 0);
+    this.el.eurekaSub.textContent = game.eurekaTimer > 0
+      ? `狂暴 ${game.eurekaTimer.toFixed(1)}s`
+      : eurekaReady ? '按 F 释放!' : `${Math.round(game.eureka)}%`;
+
+    // 修墙按钮
+    this.el.btnRepair.disabled = game.resources.wood < 20 || game.wallHp >= game.wallMaxHp;
+
+    // 铜镜技能按钮
+    const mirrorLv = game.upgrades.bronze_mirror || 0;
+    this.el.btnMirror.disabled = mirrorLv <= 0 || game.mirrorCooldown > 0;
+    this.el.btnMirror.querySelector('.skill-sub').textContent = mirrorLv <= 0
+      ? '未安装'
+      : game.mirrorCooldown > 0 ? `${game.mirrorCooldown.toFixed(1)}s` : `Lv.${mirrorLv} 就绪`;
+
+    // 扭力弹簧技能按钮
+    const springLv = game.upgrades.torsion_spring || 0;
+    this.el.btnSpring.disabled = springLv <= 0 || game.springCooldown > 0;
+    this.el.btnSpring.querySelector('.skill-sub').textContent = springLv <= 0
+      ? '未安装'
+      : game.springCooldown > 0 ? `${game.springCooldown.toFixed(1)}s` : `Lv.${springLv} 就绪`;
+
+    // 松爪/处决按钮状态
+    const hasShip = game.crane.hookedShips.length > 0;
+    this.el.btnRelease.classList.toggle('active', hasShip);
+    this.el.btnRelease.querySelector('.skill-name').textContent = game.sweetCharge >= 2
+      ? '过载重甩!'
+      : hasShip ? '处决 / 甩出' : '收回铁爪';
+  }
+
+  showUpgradeModal(game) {
+    this.el.upgradeOverlay.classList.remove('hidden');
+    this.el.workshopRes.innerHTML = `
+      <span>当前库存：</span>
+      <span>🪵 ${game.resources.wood} 木</span>
+      <span>⛓️ ${game.resources.iron} 铁</span>
+      <span>💡 ${game.resources.ingenuity} 灵感</span>
+    `;
+    this.el.upgradeCards.innerHTML = '';
+
+    const choices = game.getUpgradeChoices();
+    for (const u of choices) {
+      const lv = game.upgrades[u.id] || 0;
+      const cost = u.cost ? u.cost(lv) : null;
+      const affordable = game.canAfford(cost);
+      const card = document.createElement('button');
+      card.className = `upgrade-card ${affordable ? '' : 'cannot-afford'}`;
+      card.innerHTML = `
+        <div class="card-cat">${u.category} · ${u.id === 'wall_repair' ? '即时' : `Lv.${lv} → ${lv + 1}`}</div>
+        <div class="card-icon">${u.icon}</div>
+        <div class="card-name">${u.name}</div>
+        <div class="card-desc">${u.desc(lv)}</div>
+        <div class="card-cost ${affordable ? 'ok' : 'short'}">${this._formatCost(cost)}${affordable ? '' : '（不足）'}</div>
+      `;
+      card.addEventListener('click', () => {
+        if (affordable) game.applyUpgrade(u.id);
+        else this.showToast('当前资源不足，可选择下方免费打捞残骸继续！', 2.2);
+      });
+      this.el.upgradeCards.appendChild(card);
+    }
+  }
+
+  showEndModal(victory, game) {
+    this.el.endOverlay.classList.remove('hidden');
+    this.el.endTitle.textContent = victory ? '叙拉古获胜！' : '城墙失守';
+    this.el.endTitle.style.color = victory ? '#ffd86b' : '#ff7664';
+    this.el.endSubtitle.textContent = victory
+      ? '“给我一个支点，我就能撬起罗马舰队！”阿基米德的机械奇迹击退了整支罗马海军。'
+      : '罗马军团登上了临海城墙。重整工坊，再试一次保卫叙拉古！';
+    this.el.endStats.innerHTML = `
+      <div><span>最终波次</span><strong>${game.wave} / ${AC.CONFIG.MAX_WAVES}</strong></div>
+      <div><span>击沉战舰</span><strong>${game.sunkCount} 艘</strong></div>
+      <div><span>最终得分</span><strong>${game.score}</strong></div>
+      <div><span>灵感值</span><strong>${game.resources.ingenuity}</strong></div>
+    `;
+  }
+}
+
+AC.GameUI = GameUI;
