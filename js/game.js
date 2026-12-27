@@ -360,42 +360,59 @@ class Game {
     }
   }
 
-  spawnShip(typeId, forcedDir = null) {
+  spawnShip(typeId, forcedDir = null, customPos = null) {
     const def = AC.SHIP_TYPES[typeId];
     if (!def) return;
     const diff = this.getDiff();
     const dual = this.isDualSea();
     const dir = forcedDir !== null ? forcedDir : (dual && Math.random() < 0.5 ? 1 : -1);
-    const spawnX = dir === -1
-      ? AC.CONFIG.WORLD_W + def.width * 0.6 + Math.random() * 50
-      : -def.width * 0.6 - Math.random() * 50;
+    const spawnX = customPos
+      ? customPos.x
+      : (dir === -1
+        ? AC.CONFIG.WORLD_W + def.width * 0.6 + Math.random() * 50
+        : -def.width * 0.6 - Math.random() * 50);
     const waveY = this.physics.getWaveHeight(spawnX);
-    const scaledHp = Math.round(def.hp * diff.enemyHpMult);
+
+    // 波次递增成长：后期波次敌船更肉、更快、拆墙更痛
+    const waveGrowthHp = 1 + Math.max(0, this.wave - 1) * (this.hellMode ? 0.14 : 0.10);
+    const waveGrowthSpd = 1 + Math.max(0, this.wave - 1) * 0.025;
+    const waveGrowthDps = 1 + Math.max(0, this.wave - 1) * 0.06;
+
+    // 后期精锐铁甲：普通小艇/云梯/工兵船从第5波（地狱第3波）起有几率披挂青铜护甲
+    const armorStartWave = this.hellMode ? 3 : 5;
+    const canBeElite = !customPos && !def.hasTower && !def.isFireship && this.wave >= armorStartWave;
+    const eliteChance = Math.min(0.65, (this.wave - armorStartWave + 1) * (this.hellMode ? 0.16 : 0.11));
+    const isArmoredElite = canBeElite && Math.random() < eliteChance;
+
+    const scaledHp = Math.round(def.hp * diff.enemyHpMult * waveGrowthHp * (isArmoredElite ? 1.35 : 1.0));
     const ship = {
       ...def,
       id: this.nextShipId++,
       type: typeId,
       dualSea: dual,
       dir,
-      speed: def.speed * diff.enemySpeedMult,
-      wallDps: def.wallDps * diff.enemyDpsMult,
+      isArmoredElite,
+      weight: def.weight * (isArmoredElite ? 1.3 : 1.0),
+      speed: def.speed * diff.enemySpeedMult * waveGrowthSpd,
+      wallDps: def.wallDps * diff.enemyDpsMult * waveGrowthDps,
       fireCooldown: def.fireCooldown ? def.fireCooldown * diff.sapperFireMult : 0,
       x: spawnX,
-      y: waveY - def.height * 0.14,
-      vx: dir * def.speed * 0.5,
-      vy: 0,
+      y: customPos ? customPos.y : (waveY - def.height * 0.14),
+      vx: customPos ? (customPos.vx || dir * def.speed) : (dir * def.speed * 0.5),
+      vy: customPos ? (customPos.vy || -120) : 0,
       angle: 0,
       angVel: 0,
       maxHp: scaledHp,
       hp: scaledHp,
-      armorBroken: def.armor <= 0,
+      armorBroken: !(def.armor > 0 || isArmoredElite),
+      splitHalfDone: false,
       sailBurned: false,
       burnTimer: 0,
       burnTick: 0,
       ladderBroken: false,
       atWall: false,
       hooked: false,
-      thrown: false,
+      thrown: Boolean(customPos),
       overcharged: false,
       sinking: false,
       sinkTimer: 0,
@@ -412,6 +429,25 @@ class Game {
       hitCooldowns: {},
     };
     this.ships.push(ship);
+    if (def.isMothership) {
+      this.ui.showToast('⚠️ 罗马重装母舰登场！砸开船舱会分裂出突击小艇！', 3.5);
+    }
+    return ship;
+  }
+
+  _spawnMothershipSplits(parent, count, label) {
+    this.addFloatingText(parent.x, parent.y - 72, label, '#ffd43b', 25);
+    this.spawnWoodSplinters(parent.x, parent.y, 18);
+    for (let i = 0; i < count; i++) {
+      const spread = (i - (count - 1) * 0.5) * 62;
+      const childType = (this.hellMode && i === count - 1 && count >= 3) ? 'fireship' : 'skiff';
+      this.spawnShip(childType, parent.dir, {
+        x: Math.max(80, Math.min(AC.CONFIG.WORLD_W - 80, parent.x + spread)),
+        y: parent.y - 26,
+        vx: parent.dir * 85 + spread * 1.4,
+        vy: -175 - Math.random() * 65,
+      });
+    }
   }
 
   spawnSeaItem() {
@@ -883,9 +919,9 @@ class Game {
       this.damageShip(a, baseDmg * 0.35, '#ffba75');
       this.damageShip(b, baseDmg, a.overcharged ? '#ffe866' : '#ff9f43');
 
-      if (b.hasTower && !b.armorBroken && relSpeed > 240) {
+      if (!b.armorBroken && relSpeed > 240) {
         b.armorBroken = true;
-        this.addFloatingText(b.x, b.y - 68, '撞裂重甲!', '#ffd43b', 24);
+        this.addFloatingText(b.x, b.y - 68, '撞裂护甲!', '#ffd43b', 24);
       }
 
       this.comboCount++;
@@ -1212,9 +1248,9 @@ class Game {
             const dmg = Math.max(20, (dropHeight * 0.45 + impactSpeed * 0.09) * overMult);
             this.damageShip(ship, dmg, '#ff8787');
             this.addEureka(8);
-            if (ship.hasTower && !ship.armorBroken && dropHeight > 110) {
+            if (!ship.armorBroken && dropHeight > 105) {
               ship.armorBroken = true;
-              this.addFloatingText(ship.x, ship.y - 68, '摔裂重甲!', '#ffd43b', 24);
+              this.addFloatingText(ship.x, ship.y - 68, '摔裂护甲!', '#ffd43b', 24);
             }
             this.spawnWoodSplinters(ship.x, ship.y, 14);
             this.shakeMag = Math.max(this.shakeMag, Math.min(11, dropHeight * 0.045));
@@ -1670,7 +1706,7 @@ class Game {
   damageShip(ship, rawDmg, color = '#fff1b8', silentText = false) {
     if (ship.sinking || ship.isItem || rawDmg <= 0) return;
     let dmg = rawDmg;
-    if (ship.hasTower && !ship.armorBroken) dmg *= 0.52;
+    if (!ship.armorBroken) dmg *= 0.55; // 重甲 / 精锐铁甲减伤，破甲后全额
     ship.hp -= dmg;
     if (!silentText && dmg >= 8) {
       this.addFloatingText(
@@ -1681,9 +1717,23 @@ class Game {
         dmg >= 45 ? 24 : 18
       );
     }
+
+    // 母舰半血舱门被砸开，分裂出突击小艇！
+    if (ship.isMothership && !ship.splitHalfDone && ship.hp > 0 && ship.hp <= ship.maxHp * 0.52) {
+      ship.splitHalfDone = true;
+      ship.armorBroken = true;
+      this._spawnMothershipSplits(ship, 2, '母舰裂舱 · 放出小艇!');
+    }
+
     if (ship.hp <= 0) {
-      if (ship.isFireship) this._detonateFireship(ship, false);
-      else this._sinkShip(ship);
+      if (ship.isFireship) {
+        this._detonateFireship(ship, false);
+      } else {
+        if (ship.isMothership) {
+          this._spawnMothershipSplits(ship, this.hellMode ? 3 : 2, '母舰解体 · 涌出突击艇!');
+        }
+        this._sinkShip(ship);
+      }
     }
   }
 
