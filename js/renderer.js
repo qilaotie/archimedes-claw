@@ -67,7 +67,9 @@ class GameRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#14334a';
+    const pot = Boolean(game.isPottery && game.isPottery());
+    this.pottery = pot;
+    ctx.fillStyle = pot ? '#181310' : '#14334a';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
     // 屏幕震动
@@ -153,6 +155,11 @@ class GameRenderer {
     // 轻微复古纸纹暗角
     safeDraw(() => this._drawVignette(ctx, game));
 
+    // 古希腊黑绘陶瓶皮肤专属：上下黑陶回纹 / 棋盘 / 莲瓣装饰边带
+    if (pot) {
+      safeDraw(() => this._drawPotteryFrame(ctx));
+    }
+
     // 闪屏反馈（爆炸 / 尤里卡 / 过载）
     if (game.screenFlash > 0) {
       ctx.fillStyle = `rgba(255, 240, 170, ${game.screenFlash * 0.42})`;
@@ -163,6 +170,59 @@ class GameRenderer {
   }
 
   _drawSky(ctx, t) {
+    if (this.pottery) {
+      // 古希腊黑绘陶瓶赤陶红釉底色
+      const grad = ctx.createLinearGradient(0, 0, 0, AC.CONFIG.SEA_BASE_Y);
+      grad.addColorStop(0, '#b5552b');
+      grad.addColorStop(0.45, '#cf6e3c');
+      grad.addColorStop(1, '#dc824a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, AC.CONFIG.WORLD_W, AC.CONFIG.SEA_BASE_Y + 40);
+
+      // 陶瓶风几何日轮（黑绘射线 + 赤陶刻线）
+      const sunX = 1045;
+      const sunY = 128;
+      ctx.save();
+      ctx.translate(sunX, sunY);
+      ctx.strokeStyle = '#1a1512';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + t * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
+        ctx.lineTo(Math.cos(a) * 66, Math.sin(a) * 66);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#1a1512';
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e89d64';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 黑绘风海鸥剪影
+      ctx.strokeStyle = '#1a1512';
+      ctx.lineWidth = 2.6;
+      for (const b of this.birds) {
+        const bx = (b.x + t * 22) % (AC.CONFIG.WORLD_W + 120) - 60;
+        const by = b.y + Math.sin(t * 2.5 + b.p) * 6;
+        const wing = Math.sin(t * 7 + b.p) * 5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 10, by + wing);
+        ctx.quadraticCurveTo(bx - 4, by - 6, bx, by);
+        ctx.quadraticCurveTo(bx + 4, by - 6, bx + 10, by + wing);
+        ctx.stroke();
+      }
+      return;
+    }
+
     const grad = ctx.createLinearGradient(0, 0, 0, AC.CONFIG.SEA_BASE_Y);
     grad.addColorStop(0, '#c77f45');
     grad.addColorStop(0.28, '#e8b674');
@@ -218,7 +278,7 @@ class GameRenderer {
 
   _drawDistantCoast(ctx, t) {
     // 远山海岸线
-    ctx.fillStyle = 'rgba(138, 122, 102, 0.42)';
+    ctx.fillStyle = this.pottery ? 'rgba(26, 18, 14, 0.42)' : 'rgba(138, 122, 102, 0.42)';
     ctx.beginPath();
     ctx.moveTo(0, 490);
     ctx.lineTo(180, 380);
@@ -236,7 +296,7 @@ class GameRenderer {
     // 远景希腊神庙剪影（山岬上）
     ctx.save();
     ctx.translate(520, 366);
-    ctx.fillStyle = 'rgba(122, 100, 78, 0.45)';
+    ctx.fillStyle = this.pottery ? '#191411' : 'rgba(122, 100, 78, 0.45)';
     ctx.fillRect(-36, -4, 72, 8);
     for (let i = -28; i <= 28; i += 14) {
       ctx.fillRect(i - 2, -26, 4, 22);
@@ -247,6 +307,11 @@ class GameRenderer {
     ctx.lineTo(40, -26);
     ctx.closePath();
     ctx.fill();
+    if (this.pottery) {
+      ctx.strokeStyle = '#e2965e';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
     ctx.restore();
 
     // 海面阳光反射带
@@ -261,9 +326,15 @@ class GameRenderer {
   _drawBackSea(ctx, physics, t) {
     // 远层海面
     const grad = ctx.createLinearGradient(0, AC.CONFIG.SEA_BASE_Y - 30, 0, AC.CONFIG.WORLD_H);
-    grad.addColorStop(0, '#2c6f8c');
-    grad.addColorStop(0.35, '#1d5471');
-    grad.addColorStop(1, '#103147');
+    if (this.pottery) {
+      grad.addColorStop(0, '#2a1d17');
+      grad.addColorStop(0.4, '#1b1411');
+      grad.addColorStop(1, '#110d0b');
+    } else {
+      grad.addColorStop(0, '#2c6f8c');
+      grad.addColorStop(0.35, '#1d5471');
+      grad.addColorStop(1, '#103147');
+    }
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, AC.CONFIG.WORLD_H);
@@ -279,9 +350,15 @@ class GameRenderer {
   _drawFrontSea(ctx, physics, t) {
     // 前景主波浪（半透明，略微露船底）
     const grad = ctx.createLinearGradient(0, AC.CONFIG.SEA_BASE_Y - 12, 0, AC.CONFIG.WORLD_H);
-    grad.addColorStop(0, 'rgba(44, 126, 152, 0.78)');
-    grad.addColorStop(0.28, 'rgba(22, 82, 110, 0.88)');
-    grad.addColorStop(1, 'rgba(11, 41, 61, 0.96)');
+    if (this.pottery) {
+      grad.addColorStop(0, 'rgba(26, 20, 16, 0.86)');
+      grad.addColorStop(0.35, 'rgba(18, 14, 12, 0.94)');
+      grad.addColorStop(1, 'rgba(12, 9, 8, 0.98)');
+    } else {
+      grad.addColorStop(0, 'rgba(44, 126, 152, 0.78)');
+      grad.addColorStop(0.28, 'rgba(22, 82, 110, 0.88)');
+      grad.addColorStop(1, 'rgba(11, 41, 61, 0.96)');
+    }
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, AC.CONFIG.WORLD_H);
@@ -292,8 +369,8 @@ class GameRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // 浪尖手绘白色浪花线
-    ctx.strokeStyle = 'rgba(241, 248, 250, 0.72)';
+    // 浪尖手绘浪花线（黑绘陶瓶模式下为赤陶刻线！）
+    ctx.strokeStyle = this.pottery ? 'rgba(232, 154, 96, 0.88)' : 'rgba(241, 248, 250, 0.72)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 14) {
@@ -304,7 +381,7 @@ class GameRenderer {
     ctx.stroke();
 
     // 浪下第二道波纹
-    ctx.strokeStyle = 'rgba(180, 224, 238, 0.25)';
+    ctx.strokeStyle = this.pottery ? 'rgba(214, 126, 72, 0.36)' : 'rgba(180, 224, 238, 0.25)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 20) {
@@ -324,26 +401,32 @@ class GameRenderer {
     const topY = AC.CONFIG.WALL_TOP_Y;
     const towerY = AC.CONFIG.TOWER_TOP_Y;
 
-    // 墙体主石块（温暖石灰岩色）
+    // 墙体主石块（温暖石灰岩色 / 黑绘陶瓶黑釉+赤陶刻线）
     const wallGrad = ctx.createLinearGradient(0, topY, wx, AC.CONFIG.WORLD_H);
-    wallGrad.addColorStop(0, '#c8b08a');
-    wallGrad.addColorStop(0.45, '#a88f69');
-    wallGrad.addColorStop(1, '#6f5c42');
+    if (this.pottery) {
+      wallGrad.addColorStop(0, '#201a16');
+      wallGrad.addColorStop(0.5, '#171210');
+      wallGrad.addColorStop(1, '#100d0b');
+    } else {
+      wallGrad.addColorStop(0, '#c8b08a');
+      wallGrad.addColorStop(0.45, '#a88f69');
+      wallGrad.addColorStop(1, '#6f5c42');
+    }
     ctx.fillStyle = wallGrad;
     ctx.fillRect(0, topY, wx, AC.CONFIG.WORLD_H - topY);
 
     // 后方高塔（支撑阿基米德之爪）
-    ctx.fillStyle = '#bca27b';
+    ctx.fillStyle = this.pottery ? '#1d1714' : '#bca27b';
     ctx.fillRect(108, towerY, 128, topY - towerY + 24);
-    ctx.strokeStyle = '#685239';
+    ctx.strokeStyle = this.pottery ? '#dc8c56' : '#685239';
     ctx.lineWidth = 2;
     ctx.strokeRect(108, towerY, 128, topY - towerY + 24);
 
     // 城墙垛口（Crenellations）
-    ctx.fillStyle = '#cbb38d';
+    ctx.fillStyle = this.pottery ? '#1a1512' : '#cbb38d';
     for (let x = 6; x < wx - 8; x += 38) {
       ctx.fillRect(x, topY - 22, 24, 22);
-      ctx.strokeStyle = '#735b3f';
+      ctx.strokeStyle = this.pottery ? '#dc8c56' : '#735b3f';
       ctx.strokeRect(x, topY - 22, 24, 22);
     }
     for (let x = 112; x < 230; x += 32) {
@@ -352,7 +435,7 @@ class GameRenderer {
     }
 
     // 砌石纹理线
-    ctx.strokeStyle = 'rgba(92, 72, 48, 0.36)';
+    ctx.strokeStyle = this.pottery ? 'rgba(220, 140, 86, 0.42)' : 'rgba(92, 72, 48, 0.36)';
     ctx.lineWidth = 1.6;
     for (let y = topY + 28; y < AC.CONFIG.WORLD_H; y += 30) {
       ctx.beginPath();
@@ -445,28 +528,34 @@ class GameRenderer {
 
     // 中央奥提伽岛石墙主体
     const wallGrad = ctx.createLinearGradient(lx, topY, rx, AC.CONFIG.WORLD_H);
-    wallGrad.addColorStop(0, '#c8b08a');
-    wallGrad.addColorStop(0.5, '#b2976f');
-    wallGrad.addColorStop(1, '#6f5c42');
+    if (this.pottery) {
+      wallGrad.addColorStop(0, '#201a16');
+      wallGrad.addColorStop(0.5, '#171210');
+      wallGrad.addColorStop(1, '#100d0b');
+    } else {
+      wallGrad.addColorStop(0, '#c8b08a');
+      wallGrad.addColorStop(0.5, '#b2976f');
+      wallGrad.addColorStop(1, '#6f5c42');
+    }
     ctx.fillStyle = wallGrad;
     ctx.fillRect(lx, topY, w, AC.CONFIG.WORLD_H - topY);
 
     // 高塔底座
-    ctx.fillStyle = '#bca27b';
+    ctx.fillStyle = this.pottery ? '#1d1714' : '#bca27b';
     ctx.fillRect(lx + 16, towerY, w - 32, topY - towerY + 24);
-    ctx.strokeStyle = '#685239';
+    ctx.strokeStyle = this.pottery ? '#dc8c56' : '#685239';
     ctx.lineWidth = 2;
     ctx.strokeRect(lx + 16, towerY, w - 32, topY - towerY + 24);
 
     // 两侧垛口
-    ctx.fillStyle = '#cbb38d';
+    ctx.fillStyle = this.pottery ? '#1a1512' : '#cbb38d';
     for (let x = lx + 4; x < rx - 14; x += 28) {
       ctx.fillRect(x, topY - 18, 18, 18);
       ctx.strokeRect(x, topY - 18, 18, 18);
     }
 
     // 砌石纹
-    ctx.strokeStyle = 'rgba(92, 72, 48, 0.34)';
+    ctx.strokeStyle = this.pottery ? 'rgba(220, 140, 86, 0.42)' : 'rgba(92, 72, 48, 0.34)';
     ctx.lineWidth = 1.5;
     for (let y = topY + 26; y < AC.CONFIG.WORLD_H; y += 30) {
       ctx.beginPath();
@@ -549,7 +638,7 @@ class GameRenderer {
 
     // 1. 支撑木质 A 字支架与旋转齿轮
     ctx.save();
-    ctx.strokeStyle = '#5c381c';
+    ctx.strokeStyle = this.pottery ? '#191411' : '#5c381c';
     ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -562,8 +651,8 @@ class GameRenderer {
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(c.gearAngle);
-    ctx.fillStyle = '#8b5c34';
-    ctx.strokeStyle = '#472c15';
+    ctx.fillStyle = this.pottery ? '#181310' : '#8b5c34';
+    ctx.strokeStyle = this.pottery ? '#e09158' : '#472c15';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(0, 0, 26, 0, Math.PI * 2);
@@ -574,12 +663,12 @@ class GameRenderer {
       const a = (i / 8) * Math.PI * 2;
       ctx.save();
       ctx.rotate(a);
-      ctx.fillStyle = '#704724';
+      ctx.fillStyle = this.pottery ? '#181310' : '#704724';
       ctx.fillRect(24, -4, 7, 8);
       ctx.restore();
     }
     // 辐条
-    ctx.strokeStyle = '#533318';
+    ctx.strokeStyle = this.pottery ? '#e09158' : '#533318';
     ctx.lineWidth = 3;
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI;
@@ -611,9 +700,15 @@ class GameRenderer {
 
     // 主木梁
     const beamGrad = ctx.createLinearGradient(0, -12, 0, 12);
-    beamGrad.addColorStop(0, '#9d6a3e');
-    beamGrad.addColorStop(0.5, '#7c502b');
-    beamGrad.addColorStop(1, '#543319');
+    if (this.pottery) {
+      beamGrad.addColorStop(0, '#221b17');
+      beamGrad.addColorStop(0.5, '#171210');
+      beamGrad.addColorStop(1, '#100d0b');
+    } else {
+      beamGrad.addColorStop(0, '#9d6a3e');
+      beamGrad.addColorStop(0.5, '#7c502b');
+      beamGrad.addColorStop(1, '#543319');
+    }
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
     ctx.moveTo(-118 - c.counterweightOffset * 28, -11);
@@ -622,12 +717,12 @@ class GameRenderer {
     ctx.lineTo(-118 - c.counterweightOffset * 28, 13);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#3d2410';
+    ctx.strokeStyle = this.pottery ? '#e09158' : '#3d2410';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     // 铁箍加固环
-    ctx.fillStyle = '#3e4247';
+    ctx.fillStyle = this.pottery ? '#e09158' : '#3e4247';
     for (let x = -70; x < c.boomLen - 20; x += 68) {
       ctx.fillRect(x, -9, 7, 19);
     }
@@ -863,14 +958,16 @@ class GameRenderer {
       ctx.lineTo(-2, mastTop);
       ctx.stroke();
 
-      // 饱满的罗马方帆（清晰可见、带红条纹）
+      // 饱满的罗马方帆（黑绘陶瓶模式：黑釉帆面 + 赤陶刻线 + 暗红条纹！）
       const billow = Math.sin(t * 2.8 + s.id) * 3;
       const sailTop = mastTop + 4;
       const sailBot = -hh - 12;
       const sailLeft = -24 - billow;
       const sailRight = 22;
-      ctx.fillStyle = s.burnTimer > 0 ? '#8c3f26' : s.colorSail;
-      ctx.strokeStyle = '#5f4628';
+      ctx.fillStyle = this.pottery
+        ? (s.burnTimer > 0 ? '#8c2818' : '#181310')
+        : (s.burnTimer > 0 ? '#8c3f26' : s.colorSail);
+      ctx.strokeStyle = this.pottery ? '#e89d64' : '#5f4628';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(sailLeft + 4, sailTop);
@@ -1024,8 +1121,8 @@ class GameRenderer {
       }
     }
 
-    // 船体主木壳
-    ctx.fillStyle = s.colorHull;
+    // 船体主木壳（黑绘陶瓶模式：纯黑剪影 + 赤陶刻线轮廓！）
+    ctx.fillStyle = this.pottery ? '#15110e' : s.colorHull;
     ctx.beginPath();
     ctx.moveTo(-hw - 8, -hh + 2);  // 船头撞角
     ctx.lineTo(-hw + 10, hh);
@@ -1035,12 +1132,12 @@ class GameRenderer {
     ctx.lineTo(-hw + 6, -hh + 2);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#2e1b0d';
+    ctx.strokeStyle = this.pottery ? '#e69b62' : '#2e1b0d';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     // 青铜撞角
-    ctx.fillStyle = '#c89b43';
+    ctx.fillStyle = this.pottery ? '#e69b62' : '#c89b43';
     ctx.beginPath();
     ctx.moveTo(-hw - 16, 4);
     ctx.lineTo(-hw + 2, -2);
@@ -1442,6 +1539,40 @@ class GameRenderer {
     ctx.textAlign = 'center';
     ctx.fillText(l.icon, 0, 4);
     ctx.restore();
+  }
+
+  _drawPotteryFrame(ctx) {
+    // 复刻古希腊欧弗洛尼奥斯黑绘陶瓶的上下棋盘格 + 莲瓣纹装饰边带
+    const W = AC.CONFIG.WORLD_W;
+    const H = AC.CONFIG.WORLD_H;
+
+    // 顶部黑釉窄边 + 棋盘纹
+    ctx.fillStyle = '#15110e';
+    ctx.fillRect(0, 0, W, 18);
+    ctx.fillStyle = '#d97d46';
+    for (let x = 0; x < W; x += 20) {
+      ctx.fillRect(x, 4, 10, 5);
+      ctx.fillRect(x + 10, 9, 10, 5);
+    }
+    ctx.strokeStyle = '#e69b62';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 18);
+    ctx.lineTo(W, 18);
+    ctx.stroke();
+
+    // 底部莲瓣黑绘装饰带
+    ctx.fillStyle = '#d67842';
+    ctx.fillRect(0, H - 22, W, 22);
+    ctx.fillStyle = '#15110e';
+    ctx.fillRect(0, H - 22, W, 3);
+    for (let x = 10; x < W; x += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x, H - 18);
+      ctx.quadraticCurveTo(x + 7, H - 8, x, H - 2);
+      ctx.quadraticCurveTo(x - 7, H - 8, x, H - 18);
+      ctx.fill();
+    }
   }
 
   _drawShockwaves(ctx, shockwaves) {
