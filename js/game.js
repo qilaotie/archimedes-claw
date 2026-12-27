@@ -9,6 +9,7 @@ class Game {
     this.renderer = new AC.GameRenderer(canvas);
 
     this.mode = 'title'; // title | playing | upgrade | paused | victory | defeat
+    this.difficulty = 'normal'; // easy | normal
     this.lastTime = 0;
     this.rafId = null;
 
@@ -68,11 +69,23 @@ class Game {
     this.nextShipId = 1;
     this.ships = [];
     this.projectiles = [];
+    this.friendlyProjectiles = [];
     this.particles = [];
     this.floatingTexts = [];
     this.shakeMag = 0;
     this.hitStopTimer = 0;
     this.screenFlash = 0;
+
+    // 城墙固定炮塔（1 号位开局赠送一台床弩，2 号位需建造）
+    this.turrets = AC.CONFIG.TURRET_SLOTS.map((slot, idx) => ({
+      ...slot,
+      built: idx === 0,
+      destroyed: false,
+      level: idx === 0 ? 1 : 0,
+      hp: idx === 0 ? slot.maxHp : 0,
+      timer: 0.6 + idx * 0.5,
+      recoil: 0,
+    }));
 
     // 张力状态
     this.tension = 0;
@@ -120,13 +133,24 @@ class Game {
     this.rafId = requestAnimationFrame(loop);
   }
 
+  setDifficulty(diffId) {
+    if (AC.CONFIG.DIFFICULTY[diffId]) {
+      this.difficulty = diffId;
+    }
+  }
+
+  getDiff() {
+    return AC.CONFIG.DIFFICULTY[this.difficulty] || AC.CONFIG.DIFFICULTY.normal;
+  }
+
   startNewGame() {
     AC.sound.unlock();
     this.resetState();
     this.mode = 'playing';
     this.startWave(1);
     this.ui.hideAllOverlays();
-    this.ui.showToast('第 1 波：捞战利品、甩油桶、连按两次金色甜区触发【过载重甩】！', 4.5);
+    const diffName = this.getDiff().name;
+    this.ui.showToast(`【${diffName}模式】第 1 波：保护好你的城墙炮塔！按 1/2 可建造/修理炮塔！`, 4.5);
   }
 
   togglePause() {
@@ -141,6 +165,7 @@ class Game {
 
   startWave(waveNum) {
     this.wave = waveNum;
+    const diff = this.getDiff();
     const waveDef = AC.WAVES[Math.min(waveNum - 1, AC.WAVES.length - 1)];
     this.physics.setWaveParams(waveDef.waveAmp, waveDef.waveSpeed);
     this.physics.setSurgeMultiplier(1.0);
@@ -149,9 +174,24 @@ class Game {
     this.waveTimer = 0;
     this.waveClearing = false;
     this.waveClearDelay = 0;
-    this.spawnQueue = waveDef.spawns.map((s) => ({ ...s }));
+    this.spawnQueue = waveDef.spawns.map((s) => ({
+      ...s,
+      delay: s.delay * diff.spawnDelayMult,
+    }));
+    // 正常模式下额外增派护航小艇/云梯/工兵船，显著提升压力
+    if (diff.extraSkiffEvery > 0 && waveNum >= 2) {
+      const extraCount = Math.min(4, Math.floor(waveNum / 2));
+      for (let i = 0; i < extraCount; i++) {
+        const extraType = (waveNum >= 4 && i === extraCount - 1) ? 'sapper' : (i % 2 === 0 ? 'skiff' : 'ladder');
+        this.spawnQueue.push({
+          type: extraType,
+          delay: 2.2 + i * 2.8,
+        });
+      }
+      this.spawnQueue.sort((a, b) => a.delay - b.delay);
+    }
     this.seaItemTimer = 6.5;
-    this.ui.updateWaveBanner(`第 ${waveNum} / ${AC.CONFIG.MAX_WAVES} 波 · ${waveDef.title}`);
+    this.ui.updateWaveBanner(`第 ${waveNum} / ${AC.CONFIG.MAX_WAVES} 波 · ${waveDef.title}（${diff.name}）`);
   }
 
   getMaxTension() {
@@ -244,20 +284,25 @@ class Game {
   spawnShip(typeId) {
     const def = AC.SHIP_TYPES[typeId];
     if (!def) return;
+    const diff = this.getDiff();
     const spawnX = AC.CONFIG.WORLD_W + def.width * 0.6 + Math.random() * 60;
     const waveY = this.physics.getWaveHeight(spawnX);
+    const scaledHp = Math.round(def.hp * diff.enemyHpMult);
     const ship = {
       id: this.nextShipId++,
       type: typeId,
       ...def,
+      speed: def.speed * diff.enemySpeedMult,
+      wallDps: def.wallDps * diff.enemyDpsMult,
+      fireCooldown: def.fireCooldown ? def.fireCooldown * diff.sapperFireMult : 0,
       x: spawnX,
       y: waveY - def.height * 0.14,
       vx: -def.speed * 0.5,
       vy: 0,
       angle: 0,
       angVel: 0,
-      maxHp: def.hp,
-      hp: def.hp,
+      maxHp: scaledHp,
+      hp: scaledHp,
       armorBroken: def.armor <= 0,
       sailBurned: false,
       burnTimer: 0,
@@ -407,6 +452,10 @@ class Game {
         this.triggerEureka();
       } else if (code === 'KeyR') {
         this.repairWallInstant();
+      } else if (code === 'Digit1') {
+        this.manageTurret(0);
+      } else if (code === 'Digit2') {
+        this.manageTurret(1);
       } else if (code === 'Escape' || code === 'KeyP') {
         this.togglePause();
       }
@@ -737,6 +786,8 @@ class Game {
     });
 
     this._updateProjectiles(dt);
+    this._updateTurrets(dt);
+    this._updateFriendlyProjectiles(dt);
     this._updateParticles(dt);
     this._updateShockwaves(dt);
     this._updateFloatingTexts(dt);
@@ -866,7 +917,7 @@ class Game {
         c.gearAngle -= 3.8 * dt;
 
         if (this.eurekaTimer <= 0) {
-          const tensionGain = (17 + totalWeight * 23) * waveEnergy * twinFactor;
+          const tensionGain = (17 + totalWeight * 23) * waveEnergy * twinFactor * this.getDiff().tensionMult;
           this.tension = Math.min(maxT, this.tension + tensionGain * dt);
           if (this.tension / maxT > 0.65) AC.sound.playCreak(this.tension / maxT);
         }
@@ -1104,6 +1155,12 @@ class Game {
       if (!s.sinking && !s.hooked && s.atWall && s.wallDps > 0) {
         const effDps = s.hasLadder && s.ladderBroken ? s.wallDps * 0.25 : s.wallDps;
         this.wallHp = Math.max(0, this.wallHp - effDps * dt);
+        // 贴墙云梯舰与塔舰也会顺便攻击城墙炮塔
+        const aliveTurrets = this.turrets.filter((t) => t.built && !t.destroyed);
+        if (aliveTurrets.length > 0) {
+          const targetT = aliveTurrets[0];
+          this.damageTurret(targetT, effDps * 0.42 * dt, true);
+        }
         if (Math.random() < dt * 2.2) {
           this.spawnWoodSplinters(AC.CONFIG.WALL_RIGHT_X + 6, AC.CONFIG.SEA_BASE_Y - 18, 2);
         }
@@ -1204,16 +1261,38 @@ class Game {
   }
 
   _fireSapperArrow(ship) {
-    const aimChain = this.crane.hookedShips.length > 0 && Math.random() < 0.55;
-    const tx = aimChain ? this.crane.clawX : AC.CONFIG.WALL_RIGHT_X - 10;
-    const ty = aimChain ? (this.crane.clawY - 40) : (AC.CONFIG.WALL_TOP_Y + 60 + Math.random() * 80);
+    const aliveTurrets = this.turrets.filter((t) => t.built && !t.destroyed);
+    const roll = Math.random();
+    let targetTurret = null;
+    let aimChain = false;
+    let tx = AC.CONFIG.WALL_RIGHT_X - 10;
+    let ty = AC.CONFIG.WALL_TOP_Y + 60 + Math.random() * 80;
+
+    if (aliveTurrets.length > 0 && roll < 0.46) {
+      targetTurret = aliveTurrets[Math.floor(Math.random() * aliveTurrets.length)];
+      tx = targetTurret.x;
+      ty = targetTurret.y - 12;
+    } else if (this.crane.hookedShips.length > 0 && roll < 0.8) {
+      aimChain = true;
+      tx = this.crane.clawX;
+      ty = this.crane.clawY - 40;
+    }
+
     const sx = ship.x - ship.width * 0.35;
     const sy = ship.y - ship.height * 0.65;
-    const flightT = 1.05;
+    const flightT = 1.02;
     const vx = (tx - sx) / flightT;
     const vy = (ty - sy - 0.5 * 360 * flightT * flightT) / flightT;
 
-    this.projectiles.push({ x: sx, y: sy, vx, vy, targetChain: aimChain, life: 2.2 });
+    this.projectiles.push({
+      x: sx,
+      y: sy,
+      vx,
+      vy,
+      targetChain: aimChain,
+      targetTurretId: targetTurret ? targetTurret.id : null,
+      life: 2.2,
+    });
   }
 
   _updateProjectiles(dt) {
@@ -1236,10 +1315,29 @@ class Game {
         }
       }
 
+      // 命中城墙炮塔！
+      let hitTurret = false;
+      for (const t of this.turrets) {
+        if (!t.built || t.destroyed) continue;
+        if (Math.hypot(p.x - t.x, p.y - (t.y - 14)) < 30) {
+          const dmg = this.difficulty === 'normal' ? 14 : 9;
+          this.damageTurret(t, dmg, false);
+          this.spawnFireBurst(p.x, p.y, 6);
+          AC.sound.playArrowHit();
+          hitTurret = true;
+          break;
+        }
+      }
+      if (hitTurret) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
       if (p.x <= AC.CONFIG.WALL_RIGHT_X && p.y >= AC.CONFIG.WALL_TOP_Y - 20) {
-        this.wallHp = Math.max(0, this.wallHp - 5);
+        const wallDmg = Math.round(5 * this.getDiff().enemyDpsMult);
+        this.wallHp = Math.max(0, this.wallHp - wallDmg);
         this.spawnFireBurst(p.x, p.y, 6);
-        this.addFloatingText(p.x + 28, p.y - 12, '-5 城墙', '#ff6b57', 16);
+        this.addFloatingText(p.x + 28, p.y - 12, `-${wallDmg} 城墙`, '#ff6b57', 16);
         AC.sound.playArrowHit();
         this.projectiles.splice(i, 1);
         continue;
@@ -1247,6 +1345,166 @@ class Game {
 
       if (p.life <= 0 || p.y > AC.CONFIG.WORLD_H) {
         this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  // 炮塔建造 / 修理 / 升级
+  manageTurret(slotId) {
+    if (this.mode !== 'playing') return;
+    const t = this.turrets[slotId];
+    if (!t) return;
+
+    if (!t.built || t.destroyed) {
+      if (!this.canAfford(t.buildCost)) {
+        this.ui.showToast(`需要 🪵${t.buildCost.wood}木 + ⛓️${t.buildCost.iron}铁 才能建造/重建${t.name}！`, 2.4);
+        return;
+      }
+      this.spendResources(t.buildCost);
+      t.built = true;
+      t.destroyed = false;
+      t.level = Math.max(1, t.level);
+      t.hp = t.maxHp;
+      t.timer = 0.5;
+      this.addFloatingText(t.x, t.y - 44, `${t.name}就绪!`, '#8ce99a', 21);
+      this.spawnSparks(t.x, t.y - 12, 14, '#ffe066');
+      AC.sound.playUpgrade();
+      return;
+    }
+
+    if (t.hp < t.maxHp) {
+      const repairCost = { wood: 14, iron: 6 };
+      if (!this.canAfford(repairCost)) {
+        this.ui.showToast(`修理需要 🪵14木 + ⛓️6铁！`, 2.0);
+        return;
+      }
+      this.spendResources(repairCost);
+      t.hp = t.maxHp;
+      this.addFloatingText(t.x, t.y - 40, `${t.name}已修复`, '#8ce99a', 18);
+      this.spawnSparks(t.x, t.y - 10, 10, '#8ce99a');
+      AC.sound.playUpgrade();
+      return;
+    }
+
+    // 满血时升级炮塔（上限 Lv.3）
+    if (t.level < 3) {
+      const upCost = { wood: 18 + t.level * 10, iron: 16 + t.level * 10 };
+      if (!this.canAfford(upCost)) {
+        this.ui.showToast(`升级需要 🪵${upCost.wood}木 + ⛓️${upCost.iron}铁！`, 2.2);
+        return;
+      }
+      this.spendResources(upCost);
+      t.level++;
+      t.maxHp += 20;
+      t.hp = t.maxHp;
+      this.addFloatingText(t.x, t.y - 44, `${t.name} Lv.${t.level}!`, '#ffe066', 22);
+      this.spawnSparks(t.x, t.y - 12, 16, '#ffe066');
+      AC.sound.playUpgrade();
+    } else {
+      this.ui.showToast(`${t.name}已达满级且状态完好！`, 1.8);
+    }
+  }
+
+  damageTurret(turret, dmg, silent = false) {
+    if (!turret.built || turret.destroyed || dmg <= 0) return;
+    turret.hp -= dmg;
+    if (!silent) {
+      this.addFloatingText(turret.x, turret.y - 42, `-${Math.round(dmg)}`, '#ff7664', 16);
+    }
+    if (turret.hp <= 0) {
+      turret.hp = 0;
+      turret.destroyed = true;
+      this.addFloatingText(turret.x, turret.y - 50, `${turret.name}被毁!`, '#ff5d47', 24);
+      this.spawnWoodSplinters(turret.x, turret.y - 12, 18);
+      this.spawnFireBurst(turret.x, turret.y - 12, 12);
+      this.shakeMag = Math.max(this.shakeMag, 9);
+      AC.sound.playWoodBreak(true);
+    }
+  }
+
+  _updateTurrets(dt) {
+    for (const t of this.turrets) {
+      t.recoil = Math.max(0, t.recoil - dt * 24);
+      if (!t.built || t.destroyed) continue;
+      t.timer -= dt;
+      if (t.timer > 0) continue;
+
+      const targets = this.ships.filter((s) => !s.sinking && s.x < AC.CONFIG.WALL_RIGHT_X + t.range);
+      if (targets.length === 0) continue;
+
+      // 床弩优先打最近的威胁，投石机优先打重装塔舰或血厚的船
+      if (t.kind === 'ballista') {
+        targets.sort((a, b) => a.x - b.x);
+      } else {
+        targets.sort((a, b) => (b.hasTower ? 400 : 0) + b.hp - ((a.hasTower ? 400 : 0) + a.hp));
+      }
+      const target = targets[0];
+      const sx = t.x + 14;
+      const sy = t.y - 18;
+      const flightT = t.kind === 'ballista' ? 0.55 : 0.92;
+      const g = t.kind === 'ballista' ? 140 : 420;
+      const vx = (target.x - sx) / flightT;
+      const vy = (target.y - sy - 0.5 * g * flightT * flightT) / flightT;
+
+      this.friendlyProjectiles.push({
+        kind: t.kind,
+        x: sx,
+        y: sy,
+        vx,
+        vy,
+        gravity: g,
+        damage: t.damage * (1 + (t.level - 1) * 0.38),
+        splashRadius: t.splashRadius || 0,
+        life: 2.0,
+      });
+
+      t.recoil = 8;
+      t.timer = t.fireCooldown / (1 + (t.level - 1) * 0.16);
+      AC.sound.playDrop();
+    }
+  }
+
+  _updateFriendlyProjectiles(dt) {
+    for (let i = this.friendlyProjectiles.length - 1; i >= 0; i--) {
+      const p = this.friendlyProjectiles[i];
+      p.life -= dt;
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      let hit = false;
+      for (const s of this.ships) {
+        if (s.sinking) continue;
+        if (Math.abs(p.x - s.x) < s.width * 0.5 + 12 && Math.abs(p.y - s.y) < s.height * 0.7 + 16) {
+          hit = true;
+          if (p.kind === 'onager') {
+            this.spawnWoodSplinters(p.x, p.y, 12);
+            this.shockwaves.push({ x: p.x, y: p.y, r: 8, maxR: p.splashRadius, color: '#f5d08a', life: 0.3, maxLife: 0.3 });
+            AC.sound.playWoodBreak(false);
+            for (const other of this.ships) {
+              if (!other.sinking && Math.abs(other.x - p.x) < p.splashRadius) {
+                this.damageShip(other, p.damage, '#ffe08a');
+                if (other.hasTower && !other.armorBroken && Math.random() < 0.3) {
+                  other.armorBroken = true;
+                  this.addFloatingText(other.x, other.y - 68, '石弹破甲!', '#ffd43b', 20);
+                }
+              }
+            }
+          } else {
+            this.damageShip(s, p.damage, '#d0ebff');
+            this.spawnSparks(p.x, p.y, 5, '#d0ebff');
+          }
+          break;
+        }
+      }
+
+      if (!hit && p.y >= this.physics.getWaveHeight(p.x) + 12) {
+        this.spawnWaterSplash(p.x, this.physics.getWaveHeight(p.x), p.kind === 'onager' ? 9 : 4);
+        hit = true;
+      }
+
+      if (hit || p.life <= 0) {
+        this.friendlyProjectiles.splice(i, 1);
       }
     }
   }
