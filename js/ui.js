@@ -87,6 +87,48 @@ class GameUI {
         if (box) box.classList.toggle('active', hellToggle.checked);
       });
     }
+
+    // 彩蛋选关器：连续点击主菜单“阿基米德之爪”标题 10 次触发
+    const titleEl = document.getElementById('game-title');
+    const selectorWrap = document.getElementById('wave-selector');
+    const selectorGrid = document.getElementById('wave-selector-grid');
+    if (titleEl && selectorWrap && selectorGrid) {
+      let titleClicks = 0;
+      let unlocked = false;
+      titleEl.style.cursor = 'pointer';
+
+      // 生成 1~12 波选关按钮
+      for (let w = 1; w <= AC.CONFIG.MAX_WAVES; w++) {
+        const wDef = AC.WAVES[w - 1];
+        const b = document.createElement('button');
+        b.className = `wave-pick-btn${w === 1 ? ' selected' : ''}`;
+        b.dataset.wave = String(w);
+        b.title = wDef ? `第 ${w} 波 · ${wDef.title}` : `第 ${w} 波`;
+        b.textContent = `第${w}波`;
+        b.addEventListener('click', () => {
+          selectorGrid.querySelectorAll('.wave-pick-btn').forEach((x) => x.classList.remove('selected'));
+          b.classList.add('selected');
+          game.setStartWave(w);
+          AC.sound.unlock();
+          AC.sound.playSweetSpot();
+        });
+        selectorGrid.appendChild(b);
+      }
+
+      titleEl.addEventListener('click', () => {
+        if (unlocked) return;
+        titleClicks++;
+        if (titleClicks >= 10) {
+          unlocked = true;
+          selectorWrap.classList.remove('hidden');
+          AC.sound.unlock();
+          AC.sound.playEureka();
+          this.showToast('🔑 隐藏选关器已解锁！可自由选择起始波次（1~12波）', 3.5);
+        } else if (titleClicks >= 7) {
+          this.showToast(`再点 ${10 - titleClicks} 次解锁神秘工坊选关器…`, 1.2);
+        }
+      });
+    }
     if (this.el.btnRelease) {
       this.el.btnRelease.addEventListener('click', () => {
         AC.sound.unlock();
