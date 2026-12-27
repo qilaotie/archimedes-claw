@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>阿基米德之爪：叙拉古保卫战</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 顶部 HUD -->
+  <header id="hud-top">
+    <div class="hud-group">
+      <div class="res-pill" title="木材">🪵 <span id="res-wood">0</span> <small>木</small></div>
+      <div class="res-pill" title="生铁">⛓️ <span id="res-iron">0</span> <small>铁</small></div>
+      <div class="res-pill" title="阿基米德灵感值">💡 <span id="res-ingenuity">0</span> <small>灵感</small></div>
+      <div class="res-pill" title="得分">🏆 <span id="res-score">0</span></div>
+    </div>
+
+    <div class="hud-group">
+      <div id="wave-label">第 1 / 12 波 · 前哨试探</div>
+    </div>
+
+    <div class="hud-group">
+      <div class="wall-box">
+        <span style="font-size:13px;font-weight:700;color:#ffe08a;">城墙</span>
+        <div class="wall-track"><div id="wall-hp-fill"></div></div>
+        <span id="wall-hp-text">100 / 100</span>
+      </div>
+      <button id="btn-mute" class="icon-btn" title="音效开关">🔊</button>
+      <button id="btn-pause" class="icon-btn" title="暂停 (P/Esc)">⏸</button>
+    </div>
+  </header>
+
+  <div id="toast"></div>
+
+  <!-- 底部操作与张力条 -->
+  <footer id="hud-bottom">
+    <button id="btn-eureka" class="skill-btn eureka-btn" disabled title="尤里卡时刻 (F)">
+      <span class="skill-name">💡 尤里卡 (F)</span>
+      <span class="skill-sub" id="eureka-sub">0%</span>
+    </button>
+
+    <button id="btn-repair" class="skill-btn" title="花费 20 木材修墙 (R)">
+      <span class="skill-name">🪵 修墙 (R)</span>
+      <span class="skill-sub">20木 · +18</span>
+    </button>
+
+    <button id="btn-mirror" class="skill-btn" disabled title="聚光铜镜阵 (E)">
+      <span class="skill-name">🔆 铜镜 (E)</span>
+      <span class="skill-sub" id="mirror-sub">未安装</span>
+    </button>
+
+    <button id="btn-spring" class="skill-btn" disabled title="扭力弹簧弹射 (Q)">
+      <span class="skill-name">🏹 弹簧 (Q)</span>
+      <span class="skill-sub" id="spring-sub">未安装</span>
+    </button>
+
+    <div class="tension-wrap" id="tension-wrap">
+      <div class="tension-head">
+        <span id="tension-text">张力 0 / 100</span>
+        <span id="sweet-hint" style="color:#ffd875;">金色甜区连按2次过载</span>
+      </div>
+      <div class="tension-track">
+        <div class="tension-sweet-zone"></div>
+        <div id="tension-fill"></div>
+      </div>
+    </div>
+
+    <button id="btn-release" class="skill-btn release-btn" title="右键轻点 / S / Shift">
+      <span class="skill-name">收回铁爪</span>
+      <span class="skill-sub">右键 / S</span>
+    </button>
+  </footer>
+
+  <!-- 标题界面 -->
+  <section id="overlay-title" class="overlay">
+    <div class="panel">
+      <h1 class="game-title">阿基米德之爪</h1>
+      <p class="game-subtitle">叙拉古保卫战 · Archimedes' Claw: Defense of Syracuse</p>
+      <div class="controls-grid">
+        <div><strong>鼠标 / A D</strong>：瞄准海面战舰、云梯、<strong>希腊火油桶</strong>与漂浮战利品</div>
+        <div><strong>左键 / 空格</strong>：抛爪；勾住后<strong>金色甜区连按2次</strong>蓄出【过载重甩】</div>
+        <div><strong>右键轻点 / S / Shift</strong>：甩出触发<strong>多米诺保龄连锁</strong>，或高空松爪砸碎</div>
+        <div><strong>E / Q / F / R</strong>：铜镜 · 弹簧 · <strong>尤里卡狂暴</strong> · 耗木修墙</div>
+      </div>
+      <button id="btn-start" class="cta-btn">守卫叙拉古</button>
+    </div>
+  </section>
+
+  <!-- 波次间三选一工坊 -->
+  <section id="overlay-upgrade" class="overlay hidden">
+    <div class="panel">
+      <h2 style="font-size:28px;color:#ffe08a;">阿基米德工坊 · 消耗资源锻造黑科技</h2>
+      <div id="workshop-res" class="workshop-res"></div>
+      <div id="upgrade-cards" class="cards-row"></div>
+      <button id="btn-salvage" class="salvage-btn">跳过并打捞残骸（免费：+16木 / +12铁 / +10灵感 / +10城墙）</button>
+    </div>
+  </section>
+
+  <!-- 暂停界面 -->
+  <section id="overlay-pause" class="overlay hidden">
+    <div class="panel" style="max-width:420px;">
+      <h2 style="font-size:30px;color:#ffe08a;margin-bottom:16px;">战局暂停</h2>
+      <button id="btn-resume" class="cta-btn">继续战斗</button>
+    </div>
+  </section>
+
+  <!-- 结算界面 -->
+  <section id="overlay-end" class="overlay hidden">
+    <div class="panel">
+      <h2 id="end-title" style="font-size:36px;margin-bottom:8px;">叙拉古获胜！</h2>
+      <p id="end-subtitle" style="font-size:15px;color:#e5d2ad;line-height:1.6;"></p>
+      <div id="end-stats" class="stats-grid"></div>
+      <button id="btn-restart" class="cta-btn">再战一次</button>
+    </div>
+  </section>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById('game-canvas');
+      const ui = new AC.GameUI();
+      const game = new AC.Game(canvas, ui);
+      ui.bindGame(game);
+      game.start();
+    })();
+  </script>
+</body>
+</html>
