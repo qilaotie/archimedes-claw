@@ -498,21 +498,31 @@ class GameRenderer {
     ctx.arc(237, topY - 14, flicker, 0, Math.PI * 2);
     ctx.fill();
 
-    // 受伤裂缝（城墙耐久低于 70% 时显示）
+    // 受伤裂缝（城墙耐久低于 72% 时显示；黑绘陶瓶皮肤下用亮赤陶/炽橙刻裂纹，醒目又有陶瓶裂釉感！）
     const hpRatio = game.wallHp / game.wallMaxHp;
     if (hpRatio < 0.72) {
-      ctx.strokeStyle = 'rgba(42, 28, 18, 0.72)';
-      ctx.lineWidth = 2.5;
+      ctx.save();
+      ctx.strokeStyle = this.pottery
+        ? (hpRatio < 0.42 ? '#ff7b47' : '#eb9c5e')
+        : 'rgba(42, 28, 18, 0.78)';
+      ctx.lineWidth = this.pottery ? (hpRatio < 0.42 ? 3.5 : 2.8) : 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(wx - 6, topY + 70);
-      ctx.lineTo(wx - 42, topY + 108);
-      ctx.lineTo(wx - 28, topY + 145);
+      ctx.moveTo(wx - 4, topY + 62);
+      ctx.lineTo(wx - 44, topY + 102);
+      ctx.lineTo(wx - 28, topY + 142);
+      ctx.lineTo(wx - 66, topY + 178);
       if (hpRatio < 0.42) {
-        ctx.lineTo(wx - 74, topY + 190);
-        ctx.moveTo(wx - 42, topY + 108);
-        ctx.lineTo(wx - 88, topY + 124);
+        ctx.moveTo(wx - 44, topY + 102);
+        ctx.lineTo(wx - 96, topY + 120);
+        ctx.lineTo(wx - 122, topY + 152);
+        ctx.moveTo(wx - 66, topY + 178);
+        ctx.lineTo(wx - 42, topY + 225);
+        ctx.lineTo(wx - 88, topY + 258);
       }
       ctx.stroke();
+      ctx.restore();
     }
 
     // 聚光铜镜阵（位于高塔左侧平台）
@@ -576,6 +586,30 @@ class GameRenderer {
       ctx.beginPath();
       ctx.arc(bx + 7, topY - 14, 6 + Math.sin(t * 14 + bx) * 2.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // 中央城墙受伤裂缝（同样支持黑绘陶瓶亮赤陶裂纹）
+    const dualHpRatio = game.wallHp / game.wallMaxHp;
+    if (dualHpRatio < 0.72) {
+      ctx.save();
+      ctx.strokeStyle = this.pottery
+        ? (dualHpRatio < 0.42 ? '#ff7b47' : '#eb9c5e')
+        : 'rgba(42, 28, 18, 0.78)';
+      ctx.lineWidth = this.pottery ? 3.2 : 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lx + 4, topY + 66);
+      ctx.lineTo(lx + 38, topY + 104);
+      ctx.lineTo(lx + 24, topY + 146);
+      ctx.moveTo(rx - 4, topY + 84);
+      ctx.lineTo(rx - 36, topY + 122);
+      if (dualHpRatio < 0.42) {
+        ctx.lineTo(rx - 62, topY + 168);
+        ctx.moveTo(lx + 38, topY + 104);
+        ctx.lineTo(lx + 72, topY + 132);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 中央铜镜阵
