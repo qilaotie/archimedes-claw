@@ -18,6 +18,10 @@ class GameUI {
       btnEureka: document.getElementById('btn-eureka'),
       eurekaSub: document.getElementById('eureka-sub'),
       btnRepair: document.getElementById('btn-repair'),
+      btnTurret0: document.getElementById('btn-turret-0'),
+      turret0Sub: document.getElementById('turret-0-sub'),
+      btnTurret1: document.getElementById('btn-turret-1'),
+      turret1Sub: document.getElementById('turret-1-sub'),
       btnMirror: document.getElementById('btn-mirror'),
       mirrorSub: document.getElementById('mirror-sub'),
       btnSpring: document.getElementById('btn-spring'),
@@ -54,6 +58,21 @@ class GameUI {
     this.el.btnRepair.addEventListener('click', () => {
       AC.sound.unlock();
       game.repairWallInstant();
+    });
+    this.el.btnTurret0.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.manageTurret(0);
+    });
+    this.el.btnTurret1.addEventListener('click', () => {
+      AC.sound.unlock();
+      game.manageTurret(1);
+    });
+    document.querySelectorAll('.diff-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        game.setDifficulty(btn.dataset.diff);
+      });
     });
     this.el.btnRelease.addEventListener('click', () => {
       AC.sound.unlock();
@@ -151,6 +170,27 @@ class GameUI {
 
     // 修墙按钮
     this.el.btnRepair.disabled = game.resources.wood < 20 || game.wallHp >= game.wallMaxHp;
+
+    // 炮塔按钮状态
+    if (game.turrets && game.turrets.length >= 2) {
+      [
+        { t: game.turrets[0], btn: this.el.btnTurret0, sub: this.el.turret0Sub },
+        { t: game.turrets[1], btn: this.el.btnTurret1, sub: this.el.turret1Sub },
+      ].forEach(({ t, btn, sub }) => {
+        btn.classList.toggle('turret-damaged', t.destroyed || (t.built && t.hp < t.maxHp * 0.4));
+        if (!t.built) {
+          sub.textContent = `${t.buildCost.wood}木${t.buildCost.iron}铁 造`;
+        } else if (t.destroyed) {
+          sub.textContent = `被毁 ${t.buildCost.wood}木${t.buildCost.iron}铁`;
+        } else if (t.hp < t.maxHp) {
+          sub.textContent = `${Math.ceil(t.hp)}/${t.maxHp} 修`;
+        } else if (t.level < 3) {
+          sub.textContent = `Lv.${t.level} 升`;
+        } else {
+          sub.textContent = `Lv.3 满级`;
+        }
+      });
+    }
 
     // 铜镜技能按钮
     const mirrorLv = game.upgrades.bronze_mirror || 0;
