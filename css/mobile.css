@@ -662,3 +662,42 @@ body.joystick-on #mob-skills {
   font-size: 14.5px;
   font-weight: 700;
 }
+
+.wave-selector {
+  margin: 0 auto 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px dashed #ffd43b;
+  background: rgba(26, 18, 10, 0.75);
+}
+
+.wave-selector.hidden { display: none; }
+
+.wave-selector-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe066;
+  margin-bottom: 6px;
+}
+
+.wave-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.wave-pick-btn {
+  background: rgba(58, 40, 22, 0.88);
+  border: 1px solid #9c793e;
+  color: #f3e0b5;
+  border-radius: 5px;
+  padding: 4px 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.wave-pick-btn.selected {
+  background: linear-gradient(180deg, #d99f3c, #996518);
+  border-color: #fff0a6;
+  color: #201307;
+}
