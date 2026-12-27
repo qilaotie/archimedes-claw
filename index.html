@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=20261228a" />
+  <link rel="stylesheet" href="css/style.css?v=20261228b" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -114,17 +114,23 @@
         <div class="wave-selector-head">🔑 隐藏选关器（选择起始波次，自动补发对应初始资源）</div>
         <div id="wave-selector-grid" class="wave-selector-grid"></div>
       </div>
-      <button id="btn-start" class="cta-btn">守卫叙拉古</button>
+      <div class="modal-actions-row">
+        <button id="btn-start" class="cta-btn">守卫叙拉古</button>
+        <button id="btn-continue" class="secondary-btn continue-btn hidden">📂 继续存档</button>
+      </div>
     </div>
   </section>
 
   <!-- 波次间三选一工坊 -->
   <section id="overlay-upgrade" class="overlay hidden">
     <div class="panel">
-      <h2 style="font-size:28px;color:#ffe08a;">阿基米德工坊 · 消耗资源锻造黑科技</h2>
+      <h2 id="workshop-title" style="font-size:28px;color:#ffe08a;">阿基米德工坊 · 消耗资源锻造黑科技</h2>
       <div id="workshop-res" class="workshop-res"></div>
       <div id="upgrade-cards" class="cards-row"></div>
-      <button id="btn-salvage" class="salvage-btn">跳过并打捞残骸（免费：+16木 / +12铁 / +10灵感 / +10城墙）</button>
+      <div class="modal-actions-row" style="margin-top:16px;">
+        <button id="btn-salvage" class="salvage-btn" style="margin-top:0;">跳过并打捞残骸（免费：+16木 / +12铁 / +10灵感 / +10城墙）</button>
+        <button id="btn-skip-catchup" class="secondary-btn hidden" style="padding:8px 18px;font-size:13.5px;">跳过剩余补选 · 直接开战</button>
+      </div>
     </div>
   </section>
 
@@ -134,6 +140,7 @@
       <h2 style="font-size:30px;color:#ffe08a;margin-bottom:18px;">菜单 / 已暂停</h2>
       <div class="modal-actions">
         <button id="btn-resume" class="cta-btn">继续战斗</button>
+        <button id="btn-manual-save" class="secondary-btn">💾 手动存档</button>
         <div class="skin-selector" style="margin:4px 0;">
           <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
           <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
@@ -157,12 +164,12 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228a"></script>
-  <script src="js/audio.js?v=20261228a"></script>
-  <script src="js/physics.js?v=20261228a"></script>
-  <script src="js/renderer.js?v=20261228a"></script>
-  <script src="js/ui.js?v=20261228a"></script>
-  <script src="js/game.js?v=20261228a"></script>
+  <script src="js/config.js?v=20261228b"></script>
+  <script src="js/audio.js?v=20261228b"></script>
+  <script src="js/physics.js?v=20261228b"></script>
+  <script src="js/renderer.js?v=20261228b"></script>
+  <script src="js/ui.js?v=20261228b"></script>
+  <script src="js/game.js?v=20261228b"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
