@@ -223,22 +223,26 @@ class GameUI {
         : 'linear-gradient(90deg, #a62b22, #e85d4a)';
     this.el.wallText.textContent = `${Math.ceil(game.wallHp)} / ${game.wallMaxHp}`;
 
-    // 张力条
-    const maxT = game.getMaxTension();
-    const tRatio = Math.max(0, Math.min(1, game.tension / maxT));
-    this.el.tensionFill.style.width = `${(tRatio * 100).toFixed(1)}%`;
-    this.el.tensionWrap.classList.toggle('danger', tRatio >= AC.CONFIG.DANGER_LEVEL && game.eurekaTimer <= 0);
-    this.el.tensionWrap.classList.toggle('sweet', (tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH && game.crane.hookedShips.length > 0) || game.sweetCharge >= 2);
-    this.el.tensionText.textContent = game.eurekaTimer > 0
-      ? `无限张力 ${game.eurekaTimer.toFixed(1)}s`
-      : game.crane.reloadTimer > 0
-        ? `重装中 ${game.crane.reloadTimer.toFixed(1)}s`
-        : `张力 ${Math.round(game.tension)} / ${Math.round(maxT)}`;
-    this.el.sweetHint.textContent = game.sweetCharge >= 2
-      ? '⚡ 过载重甩就绪!'
-      : game.sweetCharge === 1
-        ? '蓄力 1/2 再点一次!'
-        : '金色甜区连按2次过载';
+    // 张力条（现已移至抓钩旁弧形显示，DOM 条若存在则同步）
+    if (this.el.tensionFill && this.el.tensionWrap && this.el.tensionText) {
+      const maxT = game.getMaxTension();
+      const tRatio = Math.max(0, Math.min(1, game.tension / maxT));
+      this.el.tensionFill.style.width = `${(tRatio * 100).toFixed(1)}%`;
+      this.el.tensionWrap.classList.toggle('danger', tRatio >= AC.CONFIG.DANGER_LEVEL && game.eurekaTimer <= 0);
+      this.el.tensionWrap.classList.toggle('sweet', (tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH && game.crane.hookedShips.length > 0) || game.sweetCharge >= 2);
+      this.el.tensionText.textContent = game.eurekaTimer > 0
+        ? `无限张力 ${game.eurekaTimer.toFixed(1)}s`
+        : game.crane.reloadTimer > 0
+          ? `重装中 ${game.crane.reloadTimer.toFixed(1)}s`
+          : `张力 ${Math.round(game.tension)} / ${Math.round(maxT)}`;
+      if (this.el.sweetHint) {
+        this.el.sweetHint.textContent = game.sweetCharge >= 2
+          ? '⚡ 过载重甩就绪!'
+          : game.sweetCharge === 1
+            ? '蓄力 1/2 再点一次!'
+            : '金色甜区连按2次过载';
+      }
+    }
 
     // 尤里卡按钮
     const eurekaReady = game.eureka >= 100 && game.eurekaTimer <= 0;
