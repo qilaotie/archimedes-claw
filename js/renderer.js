@@ -94,11 +94,17 @@ class GameRenderer {
 
     // 城墙与希腊器械
     this._drawSeawall(ctx, game, t);
+    this._drawTurrets(ctx, game, t);
     this._drawCrane(ctx, game, t);
 
     // 聚光铜镜太阳光束
     if (game.mirrorBeam) {
       this._drawMirrorBeam(ctx, game.mirrorBeam);
+    }
+
+    // 友方炮塔弹丸（重弩箭 / 石弹）
+    for (let i = 0; i < game.friendlyProjectiles.length; i++) {
+      this._drawFriendlyProjectile(ctx, game.friendlyProjectiles[i]);
     }
 
     // 投射物（火矢）
@@ -950,6 +956,148 @@ class GameRenderer {
     ctx.beginPath();
     ctx.arc(beam.x2, beam.y2, 28 + (1 - alpha) * 18, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  _drawTurrets(ctx, game, time) {
+    if (!game.turrets) return;
+    for (const tr of game.turrets) {
+      ctx.save();
+      ctx.translate(tr.x, tr.y);
+
+      if (!tr.built) {
+        // 未建造：显示简洁虚线槽位
+        ctx.strokeStyle = 'rgba(255, 224, 140, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(-22, -26, 44, 24);
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(255, 232, 160, 0.72)';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`[${tr.keyHint}] ${tr.name}`, 0, -10);
+        ctx.restore();
+        continue;
+      }
+
+      if (tr.destroyed) {
+        // 被毁废墟
+        ctx.fillStyle = '#4a3a2e';
+        ctx.fillRect(-20, -10, 40, 10);
+        ctx.fillStyle = '#2d231c';
+        ctx.beginPath();
+        ctx.moveTo(-16, -10);
+        ctx.lineTo(-6, -20);
+        ctx.lineTo(8, -14);
+        ctx.lineTo(18, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ff7664';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`被毁 [${tr.keyHint}]重建`, 0, -24);
+        ctx.restore();
+        continue;
+      }
+
+      const rx = -tr.recoil * 0.8;
+      // 底座
+      ctx.fillStyle = '#6d4726';
+      ctx.strokeStyle = '#331e0d';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-20, -10, 40, 10);
+      ctx.strokeRect(-20, -10, 40, 10);
+
+      if (tr.kind === 'ballista') {
+        // 床弩机身与弓臂
+        ctx.save();
+        ctx.translate(rx, 0);
+        ctx.fillStyle = '#8b5c34';
+        ctx.fillRect(-14, -22, 34, 8);
+        ctx.strokeStyle = '#c9a050';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(10, -28);
+        ctx.quadraticCurveTo(22, -18, 10, -8);
+        ctx.stroke();
+        // 弩箭
+        ctx.strokeStyle = '#e6eef5';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-4, -18);
+        ctx.lineTo(26, -18);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // 投石机木架与抛臂
+        ctx.strokeStyle = '#734824';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-14, -10);
+        ctx.lineTo(0, -24);
+        ctx.lineTo(14, -10);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(0, -20);
+        ctx.rotate(-0.55 - tr.recoil * 0.08);
+        ctx.strokeStyle = '#a06c3c';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-22, 0);
+        ctx.lineTo(12, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#9aa0a6';
+        ctx.beginPath();
+        ctx.arc(-22, -2, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 炮塔血条 + 等级
+      const bw = 42;
+      const hpRatio = Math.max(0, tr.hp / tr.maxHp);
+      ctx.fillStyle = 'rgba(18, 14, 10, 0.78)';
+      ctx.fillRect(-bw * 0.5 - 1, -39, bw + 2, 6);
+      ctx.fillStyle = hpRatio > 0.5 ? '#69db7c' : hpRatio > 0.25 ? '#ffd43b' : '#ff6b6b';
+      ctx.fillRect(-bw * 0.5, -38, bw * hpRatio, 4);
+
+      ctx.fillStyle = '#ffe8a6';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Lv.${tr.level}`, 0, -43);
+
+      ctx.restore();
+    }
+  }
+
+  _drawFriendlyProjectile(ctx, p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (p.kind === 'ballista') {
+      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.strokeStyle = '#4e331b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(10, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#d0ebff';
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(6, -4);
+      ctx.lineTo(6, 4);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#8b9299';
+      ctx.strokeStyle = '#3b3e42';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
