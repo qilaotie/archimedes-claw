@@ -318,9 +318,9 @@ class Game {
     const waveY = this.physics.getWaveHeight(spawnX);
     const scaledHp = Math.round(def.hp * diff.enemyHpMult);
     const ship = {
+      ...def,
       id: this.nextShipId++,
       type: typeId,
-      ...def,
       dualSea: dual,
       dir,
       speed: def.speed * diff.enemySpeedMult,
@@ -902,12 +902,16 @@ class Game {
 
     if (this.pointer.active) {
       if (this.isDualSea()) {
-        // 挑战模式：吊臂可 180° 左右自由摆头，横跨左右两片海！
+        // 挑战模式：吊臂可 180° 左右自由摆头，经由上方平滑跨过中央城墙（不向下穿墙）
         const dx = this.pointer.x - pivotX;
         const dy = this.pointer.y - pivotY;
         const desiredLen = Math.min(AC.CONFIG.BOOM_MAX_LEN * 0.9, Math.max(195, Math.hypot(dx, Math.min(60, dy)) * 0.94));
         const safeDx = Math.abs(dx) < 28 ? (dx >= 0 ? 28 : -28) : dx;
-        const desiredAngle = Math.atan2(dy - 120, safeDx);
+        let desiredAngle = Math.atan2(dy - 120, safeDx);
+        // 限制吊臂只走上半圆弧 [-PI - 0.25, +0.25]，左右换边时永远从塔顶上方掠过
+        if (desiredAngle > 0.25 && desiredAngle < Math.PI * 0.5) desiredAngle = 0.25;
+        if (desiredAngle >= Math.PI * 0.5 && desiredAngle < Math.PI - 0.25) desiredAngle = Math.PI - 0.25;
+        if (desiredAngle > Math.PI * 0.5) desiredAngle -= Math.PI * 2; // 映射到 [-PI - 0.25, -PI + 0.25]
         c.targetBoomLen = desiredLen;
         c.targetBoomAngle = desiredAngle;
       } else {
@@ -922,9 +926,7 @@ class Game {
 
     const breeze = Math.sin(this.physics.time * 1.15) * 0.018;
     const prevAngle = c.boomAngle;
-    let deltaA = c.targetBoomAngle + breeze - c.boomAngle;
-    while (deltaA > Math.PI) deltaA -= Math.PI * 2;
-    while (deltaA < -Math.PI) deltaA += Math.PI * 2;
+    const deltaA = c.targetBoomAngle + breeze - c.boomAngle;
     c.boomAngle += deltaA * Math.min(1, dt * 8.5);
     c.boomLen += (c.targetBoomLen - c.boomLen) * Math.min(1, dt * 9.0);
     c.gearAngle += (c.boomAngle - prevAngle) * 3.5;
