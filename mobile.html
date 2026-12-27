@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261227i" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261227j" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -49,6 +49,11 @@
 
   <div id="toast"></div>
   <div id="portrait-hint">横屏体验更佳 ↻</div>
+
+  <!-- 左侧固定摇杆区（开启摇杆模式时显示） -->
+  <div id="mob-joystick" class="mob-joystick hidden">
+    <div id="mob-joy-knob" class="mob-joy-knob"></div>
+  </div>
 
   <!-- 左下角：炮塔与黑科技技能 -->
   <div id="mob-skills">
@@ -108,6 +113,11 @@
         <span>🔥 地狱模式开关</span>
         <small>叠加高压：造价大涨 · 清屏削弱 · 密集舰海</small>
       </label>
+      <label id="joy-box" class="joy-toggle">
+        <input type="checkbox" id="toggle-joystick" />
+        <span>🕹️ 左侧固定摇杆区</span>
+        <small>开启后用左下摇杆控吊臂（关闭则为海面拖动焦点）</small>
+      </label>
       <button id="btn-start" class="cta-btn">守卫叙拉古</button><br />
       <a class="link-desktop" href="index.html?desktop=1">切换到电脑版</a>
     </div>
@@ -148,13 +158,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227i"></script>
-  <script src="js/audio.js?v=20261227i"></script>
-  <script src="js/physics.js?v=20261227i"></script>
-  <script src="js/renderer.js?v=20261227i"></script>
-  <script src="js/ui.js?v=20261227i"></script>
-  <script src="js/game.js?v=20261227i"></script>
-  <script src="js/mobile.js?v=20261227i"></script>
+  <script src="js/config.js?v=20261227j"></script>
+  <script src="js/audio.js?v=20261227j"></script>
+  <script src="js/physics.js?v=20261227j"></script>
+  <script src="js/renderer.js?v=20261227j"></script>
+  <script src="js/ui.js?v=20261227j"></script>
+  <script src="js/game.js?v=20261227j"></script>
+  <script src="js/mobile.js?v=20261227j"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
