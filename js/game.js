@@ -1,0 +1,1472 @@
+// 核心游戏循环与玩法逻辑（含资源经济、漂浮战利品、火药桶、尤里卡时刻、过载重甩与潮汐浪涌）
+window.AC = window.AC || {};
+
+class Game {
+  constructor(canvas, ui) {
+    this.canvas = canvas;
+    this.ui = ui;
+    this.physics = new AC.PhysicsWorld();
+    this.renderer = new AC.GameRenderer(canvas);
+
+    this.mode = 'title'; // title | playing | upgrade | paused | victory | defeat
+    this.lastTime = 0;
+    this.rafId = null;
+
+    this.pointer = { x: 640, y: 400, down: false, active: false };
+    this.keys = {};
+
+    this.resetState();
+    this._bindEvents();
+    this.renderer.resize();
+  }
+
+  resetState() {
+    this.wave = 1;
+    this.waveTimer = 0;
+    this.spawnQueue = [];
+    this.waveClearing = false;
+    this.waveClearDelay = 0;
+
+    this.wallHp = AC.CONFIG.WALL_MAX_HP;
+    this.wallMaxHp = AC.CONFIG.WALL_MAX_HP;
+    this.score = 0;
+    this.sunkCount = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+
+    // 给少量初始资源，让第一波结束后就能立刻体验锻造爽感
+    this.resources = { wood: 20, iron: 15, ingenuity: 10 };
+    this.upgrades = {};
+
+    // 主动技能冷却
+    this.mirrorCooldown = 0;
+    this.mirrorMaxCooldown = 8.5;
+    this.mirrorBeam = null;
+    this.springCooldown = 0;
+    this.springMaxCooldown = 7.0;
+
+    // 尤里卡时刻（满槽大招）
+    this.eureka = 0; // 0..100
+    this.eurekaTimer = 0;
+    this.eurekaAutoBeamTimer = 0;
+
+    // 甜区二段过载
+    this.sweetCharge = 0; // 0, 1, 2 (2=过载重甩)
+
+    // 大浪周期预警
+    this.surgeTimer = 16;
+    this.surgeActive = false;
+    this.surgeDuration = 0;
+
+    // 漂浮战利品与海面交互物（火药桶 / 补给箱）
+    this.loots = [];
+    this.seaItems = [];
+    this.seaItemTimer = 7.5;
+    this.shockwaves = [];
+
+    // 物理实体
+    this.nextShipId = 1;
+    this.ships = [];
+    this.projectiles = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this.shakeMag = 0;
+    this.hitStopTimer = 0;
+    this.screenFlash = 0;
+
+    // 张力状态
+    this.tension = 0;
+    this.sweetSpotCooldown = 0;
+    this.grabGraceTimer = 0;
+    this.rightClickCooldown = 0;
+    this.pulling = false;
+
+    const tip = {
+      x: AC.CONFIG.CRANE_PIVOT_X + Math.cos(-0.22) * AC.CONFIG.BOOM_BASE_LEN,
+      y: AC.CONFIG.CRANE_PIVOT_Y + Math.sin(-0.22) * AC.CONFIG.BOOM_BASE_LEN,
+    };
+    this.crane = {
+      state: 'idle', // idle | dropping | hooked | retracting
+      boomAngle: -0.22,
+      targetBoomAngle: -0.22,
+      boomLen: AC.CONFIG.BOOM_BASE_LEN,
+      targetBoomLen: AC.CONFIG.BOOM_BASE_LEN,
+      chainLen: 118,
+      clawX: tip.x,
+      clawY: tip.y + 118,
+      clawVx: 0,
+      clawVy: 0,
+      clawAngle: 0,
+      prevTipX: tip.x,
+      prevTipY: tip.y,
+      gearAngle: 0,
+      counterweightOffset: 0,
+      reloadTimer: 0,
+      hookedShips: [],
+    };
+  }
+
+  start() {
+    this.lastTime = performance.now();
+    const loop = (now) => {
+      const rawDt = (now - this.lastTime) / 1000;
+      this.lastTime = now;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+      this.update(dt);
+      this.renderer.render(this);
+      this.rafId = requestAnimationFrame(loop);
+    };
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  startNewGame() {
+    AC.sound.unlock();
+    this.resetState();
+    this.mode = 'playing';
+    this.startWave(1);
+    this.ui.hideAllOverlays();
+    this.ui.showToast('第 1 波：捞战利品、甩油桶、连按两次金色甜区触发【过载重甩】！', 4.5);
+  }
+
+  togglePause() {
+    if (this.mode === 'playing') {
+      this.mode = 'paused';
+      this.ui.showPause(true);
+    } else if (this.mode === 'paused') {
+      this.mode = 'playing';
+      this.ui.showPause(false);
+    }
+  }
+
+  startWave(waveNum) {
+    this.wave = waveNum;
+    const waveDef = AC.WAVES[Math.min(waveNum - 1, AC.WAVES.length - 1)];
+    this.physics.setWaveParams(waveDef.waveAmp, waveDef.waveSpeed);
+    this.physics.setSurgeMultiplier(1.0);
+    this.surgeActive = false;
+    this.surgeTimer = 15 + Math.random() * 5;
+    this.waveTimer = 0;
+    this.waveClearing = false;
+    this.waveClearDelay = 0;
+    this.spawnQueue = waveDef.spawns.map((s) => ({ ...s }));
+    this.seaItemTimer = 6.5;
+    this.ui.updateWaveBanner(`第 ${waveNum} / ${AC.CONFIG.MAX_WAVES} 波 · ${waveDef.title}`);
+  }
+
+  getMaxTension() {
+    const lv = this.upgrades.tempered_chain || 0;
+    return AC.CONFIG.BASE_MAX_TENSION * (1 + lv * 0.4);
+  }
+
+  getGrabRadius() {
+    const lv = this.upgrades.barbed_claw || 0;
+    return AC.CONFIG.CLAW_RADIUS_BASE * (1 + lv * 0.28);
+  }
+
+  getMaxHookCount() {
+    return (this.upgrades.twin_hooks || 0) > 0 ? 2 : 1;
+  }
+
+  getSnapCooldown() {
+    const lv = this.upgrades.tempered_chain || 0;
+    return Math.max(0.95, AC.CONFIG.SNAP_COOLDOWN - lv * 0.35);
+  }
+
+  getHoistSpeed() {
+    const lv = this.upgrades.counterweight || 0;
+    const eurekaMult = this.eurekaTimer > 0 ? 1.9 : 1.0;
+    return 155 * (1 + lv * 0.35) * eurekaMult;
+  }
+
+  getFlingMultiplier() {
+    const lv = this.upgrades.counterweight || 0;
+    return 1.0 + lv * 0.45;
+  }
+
+  addEureka(amount) {
+    if (this.eurekaTimer > 0) return;
+    const wasReady = this.eureka >= 100;
+    this.eureka = Math.min(100, this.eureka + amount);
+    if (!wasReady && this.eureka >= 100) {
+      this.ui.showToast('💡 尤里卡时刻就绪！按 F 键开启狂暴无限张力模式！', 3.5);
+      AC.sound.playSweetSpot();
+    }
+  }
+
+  triggerEureka() {
+    if (this.mode !== 'playing' || this.eureka < 100 || this.eurekaTimer > 0) return;
+    this.eureka = 0;
+    this.eurekaTimer = 6.5;
+    this.eurekaAutoBeamTimer = 0.2;
+    this.tension = 0;
+    this.screenFlash = 0.55;
+    this.shakeMag = Math.max(this.shakeMag, 10);
+    AC.sound.playEureka();
+    this.addFloatingText(AC.CONFIG.WORLD_W * 0.52, 220, 'EUREKA! 尤里卡狂暴!', '#ffe866', 36);
+    this.ui.showToast('无限张力 · 双倍起吊 · 铜镜自动扫射！', 3.5);
+  }
+
+  // 局内即时花资源修墙 (R)
+  repairWallInstant() {
+    if (this.mode !== 'playing') return;
+    const cost = 20;
+    if (this.resources.wood < cost) {
+      this.ui.showToast(`木材不足（需要 🪵${cost} 木）`, 2.0);
+      return;
+    }
+    if (this.wallHp >= this.wallMaxHp) {
+      this.ui.showToast('城墙耐久已满，无需修缮！', 1.8);
+      return;
+    }
+    this.resources.wood -= cost;
+    this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 18);
+    this.addFloatingText(AC.CONFIG.WALL_RIGHT_X - 40, AC.CONFIG.WALL_TOP_Y - 20, '+18 城墙修复', '#8ce99a', 22);
+    this.spawnSparks(AC.CONFIG.WALL_RIGHT_X - 30, AC.CONFIG.WALL_TOP_Y + 40, 14, '#8ce99a');
+    AC.sound.playUpgrade();
+  }
+
+  canAfford(costObj) {
+    if (!costObj) return true;
+    for (const [k, v] of Object.entries(costObj)) {
+      if ((this.resources[k] || 0) < v) return false;
+    }
+    return true;
+  }
+
+  spendResources(costObj) {
+    if (!costObj) return;
+    for (const [k, v] of Object.entries(costObj)) {
+      this.resources[k] = Math.max(0, (this.resources[k] || 0) - v);
+    }
+  }
+
+  spawnShip(typeId) {
+    const def = AC.SHIP_TYPES[typeId];
+    if (!def) return;
+    const spawnX = AC.CONFIG.WORLD_W + def.width * 0.6 + Math.random() * 60;
+    const waveY = this.physics.getWaveHeight(spawnX);
+    const ship = {
+      id: this.nextShipId++,
+      type: typeId,
+      ...def,
+      x: spawnX,
+      y: waveY - def.height * 0.14,
+      vx: -def.speed * 0.5,
+      vy: 0,
+      angle: 0,
+      angVel: 0,
+      maxHp: def.hp,
+      hp: def.hp,
+      armorBroken: def.armor <= 0,
+      sailBurned: false,
+      burnTimer: 0,
+      burnTick: 0,
+      ladderBroken: false,
+      atWall: false,
+      hooked: false,
+      thrown: false,
+      overcharged: false,
+      sinking: false,
+      sinkTimer: 0,
+      sinkRotDir: Math.random() < 0.5 ? -1 : 1,
+      peakY: waveY,
+      alpha: 1,
+      trail: [],
+      fireTimer: def.isSapper ? (2.5 + Math.random() * 2.0) : 0,
+      preferredRange: def.isSapper ? (def.stopRangeMin + Math.random() * (def.stopRangeMax - def.stopRangeMin)) : 0,
+      hitCooldowns: {},
+    };
+    this.ships.push(ship);
+  }
+
+  spawnSeaItem() {
+    const isBarrel = Math.random() < 0.68;
+    const spawnX = AC.CONFIG.WORLD_W + 40;
+    const item = {
+      id: this.nextShipId++,
+      kind: isBarrel ? 'fire_barrel' : 'supply_crate',
+      width: isBarrel ? 36 : 40,
+      height: isBarrel ? 36 : 34,
+      x: spawnX,
+      y: this.physics.getWaveHeight(spawnX) - 8,
+      vx: -38 - Math.random() * 14,
+      vy: 0,
+      angle: 0,
+      angVel: 0,
+      weight: 0.45,
+      hp: 1,
+      maxHp: 1,
+      hooked: false,
+      thrown: false,
+      sinking: false,
+      isItem: true,
+      peakY: this.physics.getWaveHeight(spawnX),
+      trail: [],
+    };
+    this.seaItems.push(item);
+    this.addFloatingText(AC.CONFIG.WORLD_W - 140, AC.CONFIG.SEA_BASE_Y - 56, isBarrel ? '希腊火油桶漂来!' : '补给箱漂来!', isBarrel ? '#ff922b' : '#8ce99a', 19);
+  }
+
+  _spawnLootDrop(x, y, loot) {
+    const entries = [
+      { kind: 'wood', amount: loot.wood, color: '#d4a373', icon: '木' },
+      { kind: 'iron', amount: loot.iron, color: '#adb5bd', icon: '铁' },
+      { kind: 'ingenuity', amount: loot.ingenuity, color: '#ffd43b', icon: '灵' },
+    ];
+    entries.forEach((e, idx) => {
+      if (!e.amount || e.amount <= 0) return;
+      this.loots.push({
+        kind: e.kind,
+        amount: e.amount,
+        color: e.color,
+        icon: e.icon,
+        x: x + (idx - 1) * 18,
+        y: y - 10,
+        vx: (idx - 1) * 55 + (Math.random() - 0.5) * 35,
+        vy: -140 - Math.random() * 80,
+        life: 16,
+        bobPhase: Math.random() * Math.PI * 2,
+      });
+    });
+  }
+
+  _collectLoot(loot) {
+    this.resources[loot.kind] = (this.resources[loot.kind] || 0) + loot.amount;
+    this.addFloatingText(loot.x, loot.y - 20, `+${loot.amount}${loot.icon}`, loot.color, 18);
+    this.spawnSparks(loot.x, loot.y, 6, loot.color);
+    AC.sound.playLootPickup();
+  }
+
+  _bindEvents() {
+    window.addEventListener('resize', () => this.renderer.resize());
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      const pt = this.renderer.screenToWorld(e.clientX, e.clientY);
+      this.pointer.x = pt.x;
+      this.pointer.y = pt.y;
+      this.pointer.active = true;
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      AC.sound.unlock();
+      const pt = this.renderer.screenToWorld(e.clientX, e.clientY);
+      this.pointer.x = pt.x;
+      this.pointer.y = pt.y;
+      this.pointer.active = true;
+
+      if (this.mode !== 'playing') return;
+
+      if (e.button === 2) {
+        e.preventDefault();
+        // 仅在勾住战舰且过保护期时轻点右键触发处决/甩出（请勿按住右键拖拽，以免触发浏览器手势）
+        if (this.crane.state === 'hooked' && this.grabGraceTimer <= 0 && this.rightClickCooldown <= 0) {
+          this.rightClickCooldown = 0.32;
+          this.releaseOrExecute();
+        }
+        return;
+      }
+
+      this.pointer.down = true;
+      this.handlePrimaryPress();
+    });
+
+    window.addEventListener('pointerup', () => {
+      this.pointer.down = false;
+    });
+
+    window.addEventListener('contextmenu', (e) => {
+      if (this.mode === 'playing') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+        e.preventDefault();
+      }
+      this.keys[code] = true;
+
+      if (this.mode !== 'playing') {
+        if (code === 'Escape' && this.mode === 'paused') this.togglePause();
+        return;
+      }
+
+      if (code === 'Space') {
+        AC.sound.unlock();
+        this.handlePrimaryPress();
+      } else if (code === 'KeyS' || code === 'ArrowDown' || code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyX') {
+        if (this.crane.state === 'hooked' && this.grabGraceTimer <= 0) this.releaseOrExecute();
+      } else if (code === 'KeyE') {
+        this.triggerMirrorBeam();
+      } else if (code === 'KeyQ') {
+        this.triggerTorsionSpring();
+      } else if (code === 'KeyF') {
+        this.triggerEureka();
+      } else if (code === 'KeyR') {
+        this.repairWallInstant();
+      } else if (code === 'Escape' || code === 'KeyP') {
+        this.togglePause();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+  }
+
+  handlePrimaryPress() {
+    if (this.crane.reloadTimer > 0) return;
+
+    if (this.crane.state === 'idle') {
+      this.crane.state = 'dropping';
+      AC.sound.playDrop();
+    } else if (this.crane.state === 'hooked') {
+      const tRatio = this.tension / this.getMaxTension();
+      if (this.eurekaTimer > 0 || (tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH)) {
+        if (this.sweetSpotCooldown <= 0) {
+          this.sweetSpotCooldown = 0.45;
+          this.crane.chainLen = Math.max(AC.CONFIG.CHAIN_MIN_LEN, this.crane.chainLen - 38);
+          this.crane.clawVy -= 200;
+          this.tension = Math.max(0, this.tension - this.getMaxTension() * 0.14);
+          this.sweetCharge = Math.min(2, this.sweetCharge + 1);
+          this.addEureka(9);
+
+          if (this.sweetCharge >= 2) {
+            this.addFloatingText(this.crane.clawX, this.crane.clawY - 34, '过载重甩就绪!!', '#ffe866', 25);
+            this.spawnSparks(this.crane.clawX, this.crane.clawY, 16, '#ffe066');
+            this.screenFlash = Math.max(this.screenFlash, 0.18);
+            AC.sound.playOvercharge();
+          } else {
+            this.addFloatingText(this.crane.clawX, this.crane.clawY - 26, '杠杆蓄力! (1/2)', '#ffe066', 20);
+            this.spawnSparks(this.crane.clawX, this.crane.clawY, 9, '#ffd43b');
+            AC.sound.playSweetSpot();
+          }
+        }
+      }
+    }
+  }
+
+  releaseOrExecute() {
+    if (this.crane.hookedShips.length === 0) {
+      if (this.crane.state === 'dropping') this.crane.state = 'retracting';
+      return;
+    }
+
+    const flingMult = this.getFlingMultiplier();
+    const twinBonus = (this.upgrades.twin_hooks || 0) >= 2 ? 1.4 : 1.0;
+    const isOver = this.sweetCharge >= 2 || this.eurekaTimer > 0;
+    const surgeBoost = this.surgeActive ? 1.25 : 1.0;
+
+    for (const s of this.crane.hookedShips) {
+      s.hooked = false;
+      s.thrown = true;
+      s.overcharged = isOver && !s.isItem;
+      s.peakY = Math.min(s.y, this.crane.clawY);
+
+      const waveY = this.physics.getWaveHeight(s.x);
+      const liftHeight = waveY - s.y;
+      const horizSpeed = Math.abs(this.crane.clawVx);
+
+      if (isOver || horizSpeed > 135) {
+        const dir = this.crane.clawVx >= -25 ? 1 : -1;
+        const speedBase = isOver ? 760 : Math.min(820, Math.max(410, horizSpeed * 1.9));
+        s.vx = dir * speedBase * flingMult * twinBonus * surgeBoost;
+        s.vy = Math.min(-195, this.crane.clawVy * 0.78 - (isOver ? 140 : 110));
+        s.angVel = dir * (isOver ? 6.5 : 4.0);
+        if (isOver) {
+          this.addFloatingText(s.x, s.y - 42, '过载重甩!!', '#ffe866', 28);
+          this.hitStopTimer = 0.045;
+          this.screenFlash = Math.max(this.screenFlash, 0.25);
+          AC.sound.playOvercharge();
+        } else {
+          this.addFloatingText(s.x, s.y - 36, '保龄球甩击!', '#ffb74d', 22);
+          AC.sound.playFling();
+        }
+      } else if (liftHeight > 78) {
+        s.vx = this.crane.clawVx * 0.75 + 50;
+        s.vy = Math.max(130, this.crane.clawVy + 180);
+        s.angVel = 2.6;
+        this.addFloatingText(s.x, s.y - 36, '高空处决!', '#ff7f50', 22);
+        AC.sound.playDrop();
+      } else {
+        s.vx = this.crane.clawVx * 1.15;
+        s.vy = this.crane.clawVy + 60;
+        s.angVel = 1.0;
+      }
+
+      if (!s.isItem && (this.upgrades.greek_fire || 0) > 0) {
+        s.burnTimer = Math.max(s.burnTimer, 5.0);
+        s.fireReleaseArmed = true;
+      }
+    }
+
+    this.sweetCharge = 0;
+    this.crane.hookedShips = [];
+    this.crane.state = 'retracting';
+    this.tension = Math.max(0, this.tension * 0.3);
+  }
+
+  triggerTorsionSpring() {
+    const lv = this.upgrades.torsion_spring || 0;
+    if (lv <= 0 || this.springCooldown > 0) return;
+    if (this.crane.hookedShips.length === 0) {
+      this.ui.showToast('请先勾住一艘战舰或油桶再发动弹簧弹射！', 2.0);
+      return;
+    }
+
+    this.springCooldown = Math.max(3.2, this.springMaxCooldown - (lv - 1) * 1.1);
+    const speed = 820 * (1 + (lv - 1) * 0.25);
+
+    for (const s of this.crane.hookedShips) {
+      s.hooked = false;
+      s.thrown = true;
+      s.overcharged = true;
+      s.vx = speed;
+      s.vy = -310;
+      s.angVel = 7.8;
+      s.peakY = s.y - 90;
+      this.addFloatingText(s.x, s.y - 42, '弹簧弹射!!', '#ffd43b', 28);
+      this.spawnSparks(s.x, s.y, 18, '#ffd43b');
+      if (!s.isItem && (this.upgrades.greek_fire || 0) > 0) {
+        s.burnTimer = Math.max(s.burnTimer, 6.0);
+        s.fireReleaseArmed = true;
+      }
+    }
+
+    this.sweetCharge = 0;
+    this.crane.hookedShips = [];
+    this.crane.state = 'retracting';
+    this.tension = 0;
+    this.shakeMag = Math.max(this.shakeMag, 12);
+    this.hitStopTimer = 0.04;
+    AC.sound.playSpring();
+  }
+
+  triggerMirrorBeam(freeAuto = false) {
+    const lv = this.upgrades.bronze_mirror || 0;
+    if (!freeAuto && (lv <= 0 || this.mirrorCooldown > 0)) return;
+
+    const candidates = this.ships.filter((s) => !s.sinking);
+    if (candidates.length === 0) return;
+
+    candidates.sort((a, b) => {
+      const score = (s) => (s.hasTower && !s.armorBroken ? 1000 : 0) + (s.hasLadder && !s.ladderBroken ? 400 : 0) + s.hp;
+      return score(b) - score(a);
+    });
+    const target = candidates[0];
+
+    if (!freeAuto) {
+      this.mirrorCooldown = Math.max(4.0, this.mirrorMaxCooldown - (lv - 1) * 1.4);
+    }
+    this.mirrorBeam = {
+      x1: 112,
+      y1: AC.CONFIG.TOWER_TOP_Y - 50,
+      x2: target.x,
+      y2: target.y - 18,
+      timer: 0.65,
+      maxTimer: 0.65,
+    };
+
+    const effLv = Math.max(1, lv);
+    const dmg = 34 + (effLv - 1) * 24;
+    target.burnTimer = Math.max(target.burnTimer, 6.5 + effLv * 1.5);
+    target.sailBurned = true;
+    if (target.hasTower && !target.armorBroken) {
+      target.armorBroken = true;
+      this.addFloatingText(target.x, target.y - 68, '烈阳破甲!', '#ffe066', 25);
+    } else {
+      this.addFloatingText(target.x, target.y - 54, freeAuto ? '尤里卡烈阳!' : '烈阳焚帆!', '#ff9838', 22);
+    }
+
+    this.damageShip(target, dmg, '#ffba3b');
+    this.spawnFireBurst(target.x, target.y - 16, 20);
+    this.shockwaves.push({ x: target.x, y: target.y - 10, r: 10, maxR: 75, color: '#ffe066', life: 0.35, maxLife: 0.35 });
+    this.shakeMag = Math.max(this.shakeMag, 7);
+    AC.sound.playMirror();
+  }
+
+  _detonateFireBarrel(barrel) {
+    if (barrel.sinking) return;
+    barrel.sinking = true;
+    const blastR = 195;
+    this.spawnFireBurst(barrel.x, barrel.y, 40);
+    this.spawnWaterGeyser(barrel.x, this.physics.getWaveHeight(barrel.x), 1.4);
+    this.shockwaves.push({ x: barrel.x, y: barrel.y, r: 14, maxR: blastR, color: '#ff8c2b', life: 0.45, maxLife: 0.45 });
+    this.addFloatingText(barrel.x, barrel.y - 50, '希腊火大爆炸!!', '#ff7024', 30);
+    this.shakeMag = Math.max(this.shakeMag, 16);
+    this.screenFlash = 0.38;
+    this.hitStopTimer = 0.06;
+    this.addEureka(16);
+    AC.sound.playFireExplosion();
+
+    let hits = 0;
+    for (const s of this.ships) {
+      if (!s.sinking && Math.abs(s.x - barrel.x) < blastR) {
+        hits++;
+        s.burnTimer = Math.max(s.burnTimer, 7.0);
+        s.sailBurned = true;
+        if (s.hasTower) s.armorBroken = true;
+        this.damageShip(s, 88, '#ff922b');
+        s.vy = -210;
+        s.vx += (s.x >= barrel.x ? 1 : -1) * 210;
+        s.thrown = true;
+        s.peakY = s.y;
+      }
+    }
+    this.score += hits * 120;
+  }
+
+  update(dt) {
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer -= dt;
+      return;
+    }
+
+    this.physics.time += dt * AC.CONFIG.WAVE_TIME_SCALE;
+    this.physics.stepRipples(dt);
+    this.shakeMag = Math.max(0, this.shakeMag - dt * 28);
+    this.screenFlash = Math.max(0, this.screenFlash - dt * 1.4);
+
+    if (this.mode === 'title') {
+      this.crane.boomAngle = -0.22 + Math.sin(this.physics.time * 0.65) * 0.06;
+      this.crane.boomLen = AC.CONFIG.BOOM_BASE_LEN;
+      this.crane.chainLen = 135;
+      this.physics.updateClawPendulum(this.crane, dt);
+      this._updateParticles(dt);
+      return;
+    }
+
+    if (this.mode !== 'playing') return;
+
+    this.sweetSpotCooldown = Math.max(0, this.sweetSpotCooldown - dt);
+    this.grabGraceTimer = Math.max(0, this.grabGraceTimer - dt);
+    this.rightClickCooldown = Math.max(0, this.rightClickCooldown - dt);
+    this.mirrorCooldown = Math.max(0, this.mirrorCooldown - dt);
+    this.springCooldown = Math.max(0, this.springCooldown - dt);
+    if (this.mirrorBeam) {
+      this.mirrorBeam.timer -= dt;
+      if (this.mirrorBeam.timer <= 0) this.mirrorBeam = null;
+    }
+
+    // 尤里卡狂暴持续更新
+    if (this.eurekaTimer > 0) {
+      this.eurekaTimer = Math.max(0, this.eurekaTimer - dt);
+      this.tension = 0;
+      this.eurekaAutoBeamTimer -= dt;
+      if (this.eurekaAutoBeamTimer <= 0) {
+        this.eurekaAutoBeamTimer = 1.35;
+        this.triggerMirrorBeam(true);
+      }
+    }
+
+    // 大浪周期预警
+    if (!this.surgeActive) {
+      this.surgeTimer -= dt;
+      if (this.surgeTimer <= 0) {
+        this.surgeActive = true;
+        this.surgeDuration = 5.5;
+        this.physics.setSurgeMultiplier(1.95);
+        this.ui.showToast('🌊 巨浪来袭！借浪尖甩出可获得超远抛射加成！', 3.0);
+      }
+    } else {
+      this.surgeDuration -= dt;
+      if (this.surgeDuration <= 0) {
+        this.surgeActive = false;
+        this.surgeTimer = 16 + Math.random() * 5;
+        this.physics.setSurgeMultiplier(1.0);
+      }
+    }
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
+
+    // 波次刷怪
+    this.waveTimer += dt;
+    while (this.spawnQueue.length > 0 && this.waveTimer >= this.spawnQueue[0].delay) {
+      const next = this.spawnQueue.shift();
+      this.spawnShip(next.type);
+    }
+
+    // 定期刷漂浮油桶/补给箱
+    this.seaItemTimer -= dt;
+    if (this.seaItemTimer <= 0 && this.seaItems.length < 2) {
+      this.spawnSeaItem();
+      this.seaItemTimer = 11 + Math.random() * 5;
+    }
+
+    this._updateCrane(dt);
+    this._updateShips(dt);
+    this._updateSeaItems(dt);
+    this._updateLoots(dt);
+
+    // 多米诺保龄球碰撞
+    this.physics.resolveShipCollisions(this.ships, (a, b, relSpeed, cx, cy) => {
+      const flingMult = this.getFlingMultiplier();
+      const overMult = a.overcharged || b.overcharged ? 1.8 : 1.0;
+      const baseDmg = Math.min(180, relSpeed * 0.165 * flingMult * overMult);
+      this.damageShip(a, baseDmg * 0.35, '#ffba75');
+      this.damageShip(b, baseDmg, a.overcharged ? '#ffe866' : '#ff9f43');
+
+      if (b.hasTower && !b.armorBroken && relSpeed > 240) {
+        b.armorBroken = true;
+        this.addFloatingText(b.x, b.y - 68, '撞裂重甲!', '#ffd43b', 24);
+      }
+
+      this.comboCount++;
+      this.comboTimer = 3.5;
+      this.addEureka(8 + Math.min(10, this.comboCount * 2));
+
+      const label = this.comboCount >= 4 ? `舰队毁灭者 x${this.comboCount}!`
+        : this.comboCount === 3 ? '破浪保龄 x3!'
+          : this.comboCount === 2 ? '连环撞击 x2!'
+            : '重击!';
+      this.addFloatingText(cx, cy - 34, label, this.comboCount >= 3 ? '#ffe866' : '#ffb74d', 22 + Math.min(10, this.comboCount * 3));
+
+      this.score += Math.round(75 * this.comboCount);
+      this.spawnWoodSplinters(cx, cy, 14);
+      this.shockwaves.push({ x: cx, y: cy, r: 8, maxR: 62 + this.comboCount * 12, color: a.overcharged ? '#ffe866' : '#f5d08a', life: 0.28, maxLife: 0.28 });
+      this.shakeMag = Math.max(this.shakeMag, Math.min(14, relSpeed * 0.02));
+      this.hitStopTimer = a.overcharged ? 0.05 : 0.032;
+      AC.sound.playComboHit(this.comboCount);
+      AC.sound.playWoodBreak(relSpeed > 340);
+    });
+
+    this._updateProjectiles(dt);
+    this._updateParticles(dt);
+    this._updateShockwaves(dt);
+    this._updateFloatingTexts(dt);
+
+    // 胜负与波次结算
+    if (this.wallHp <= 0) {
+      this.wallHp = 0;
+      this.mode = 'defeat';
+      this.ui.showEndModal(false, this);
+      return;
+    }
+
+    const aliveShips = this.ships.filter((s) => !s.sinking).length;
+    if (this.spawnQueue.length === 0 && aliveShips === 0) {
+      if (!this.waveClearing) {
+        this.waveClearing = true;
+        this.waveClearDelay = 1.3;
+        // 自动回收海面所有剩余漂浮战利品
+        for (const l of this.loots) {
+          this.resources[l.kind] = (this.resources[l.kind] || 0) + l.amount;
+        }
+        this.loots = [];
+        AC.sound.playWaveClear();
+        this.addFloatingText(AC.CONFIG.WORLD_W * 0.56, 260, `第 ${this.wave} 波击退!`, '#ffe89e', 34);
+      } else {
+        this.waveClearDelay -= dt;
+        if (this.waveClearDelay <= 0) {
+          if (this.wave >= AC.CONFIG.MAX_WAVES) {
+            this.mode = 'victory';
+            this.ui.showEndModal(true, this);
+          } else {
+            this.mode = 'upgrade';
+            this.ui.showUpgradeModal(this);
+          }
+        }
+      }
+    }
+
+    this.ui.updateHUD(this);
+  }
+
+  _updateCrane(dt) {
+    const c = this.crane;
+    const pivotX = AC.CONFIG.CRANE_PIVOT_X;
+    const pivotY = AC.CONFIG.CRANE_PIVOT_Y;
+
+    if (this.keys.KeyA || this.keys.ArrowLeft) {
+      c.targetBoomLen = Math.max(AC.CONFIG.BOOM_MIN_LEN, c.targetBoomLen - 290 * dt);
+      this.pointer.active = false;
+    }
+    if (this.keys.KeyD || this.keys.ArrowRight) {
+      c.targetBoomLen = Math.min(AC.CONFIG.BOOM_MAX_LEN, c.targetBoomLen + 290 * dt);
+      this.pointer.active = false;
+    }
+    if (this.keys.KeyW || this.keys.ArrowUp) {
+      c.targetBoomAngle = Math.max(AC.CONFIG.BOOM_MIN_ANGLE, c.targetBoomAngle - 1.35 * dt);
+      this.pointer.active = false;
+    }
+
+    if (this.pointer.active) {
+      const dx = Math.max(120, this.pointer.x - pivotX);
+      const dy = this.pointer.y - pivotY;
+      const desiredLen = Math.min(AC.CONFIG.BOOM_MAX_LEN, Math.max(AC.CONFIG.BOOM_MIN_LEN, Math.hypot(dx, Math.min(80, dy)) * 0.92));
+      const desiredAngle = Math.min(AC.CONFIG.BOOM_MAX_ANGLE, Math.max(AC.CONFIG.BOOM_MIN_ANGLE, Math.atan2(dy - 140, dx)));
+      c.targetBoomLen = desiredLen;
+      c.targetBoomAngle = desiredAngle;
+    }
+
+    const breeze = Math.sin(this.physics.time * 1.15) * 0.018;
+    const prevAngle = c.boomAngle;
+    c.boomAngle += (c.targetBoomAngle + breeze - c.boomAngle) * Math.min(1, dt * 8.5);
+    c.boomLen += (c.targetBoomLen - c.boomLen) * Math.min(1, dt * 9.0);
+    c.gearAngle += (c.boomAngle - prevAngle) * 3.5;
+    c.counterweightOffset = this.upgrades.counterweight || 0;
+
+    if (c.reloadTimer > 0) {
+      c.reloadTimer = Math.max(0, c.reloadTimer - dt);
+      this.tension = Math.max(0, this.tension - 80 * dt);
+      if (c.reloadTimer <= 0) {
+        c.state = 'idle';
+        c.chainLen = 110;
+        const tip = this.physics.getBoomTip(c);
+        c.clawX = tip.x;
+        c.clawY = tip.y + c.chainLen;
+        c.clawVx = 0;
+        c.clawVy = 0;
+      }
+      return;
+    }
+
+    this.pulling = (this.pointer.down || this.keys.Space || this.keys.KeyW || this.keys.ArrowUp) && c.state === 'hooked';
+
+    if (c.state === 'idle') {
+      c.chainLen += (115 - c.chainLen) * Math.min(1, dt * 6.0);
+      this.tension = Math.max(0, this.tension - 48 * dt);
+      this.sweetCharge = 0;
+    } else if (c.state === 'dropping') {
+      c.chainLen = Math.min(AC.CONFIG.CHAIN_MAX_LEN, c.chainLen + 490 * dt);
+      this.tension = Math.max(0, this.tension - 30 * dt);
+      this._tryGrabShip();
+
+      if (c.state === 'dropping' && (c.clawY >= AC.CONFIG.SEA_BASE_Y + 95 || c.chainLen >= AC.CONFIG.CHAIN_MAX_LEN)) {
+        AC.sound.playSplash(0.35);
+        this.spawnWaterSplash(c.clawX, this.physics.getWaveHeight(c.clawX), 8);
+        c.state = 'retracting';
+      }
+    } else if (c.state === 'retracting') {
+      c.chainLen = Math.max(115, c.chainLen - 390 * dt);
+      this.tension = Math.max(0, this.tension - 55 * dt);
+      this.sweetCharge = 0;
+      if (c.chainLen <= 122) c.state = 'idle';
+    } else if (c.state === 'hooked') {
+      c.hookedShips = c.hookedShips.filter((s) => !s.sinking && (s.isItem || s.hp > 0));
+      if (c.hookedShips.length === 0) {
+        c.state = 'retracting';
+        return;
+      }
+
+      const maxT = this.getMaxTension();
+      const totalWeight = c.hookedShips.reduce((sum, s) => sum + (s.isItem ? 0.45 : this.physics.getShipEffectiveWeight(s)), 0);
+      const waveEnergy = this.physics.getWaveEnergy(c.clawX);
+      const twinFactor = (this.upgrades.twin_hooks || 0) > 0 && c.hookedShips.length === 1 ? 0.85 : 1.0;
+
+      if (this.pulling) {
+        const hoist = this.getHoistSpeed() / Math.max(0.75, Math.sqrt(totalWeight));
+        c.chainLen = Math.max(AC.CONFIG.CHAIN_MIN_LEN, c.chainLen - hoist * dt);
+        c.gearAngle -= 3.8 * dt;
+
+        if (this.eurekaTimer <= 0) {
+          const tensionGain = (17 + totalWeight * 23) * waveEnergy * twinFactor;
+          this.tension = Math.min(maxT, this.tension + tensionGain * dt);
+          if (this.tension / maxT > 0.65) AC.sound.playCreak(this.tension / maxT);
+        }
+      } else {
+        const decay = 42 - Math.min(18, totalWeight * 8);
+        this.tension = Math.max(0, this.tension - decay * dt);
+        const slipResist = 1 - Math.min(0.65, (this.upgrades.barbed_claw || 0) * 0.22);
+        c.chainLen = Math.min(AC.CONFIG.CHAIN_MAX_LEN, c.chainLen + totalWeight * 22 * slipResist * dt);
+      }
+
+      if (this.eurekaTimer <= 0 && this.tension >= maxT) {
+        this._snapChain();
+        return;
+      }
+
+      if ((this.upgrades.greek_fire || 0) > 0) {
+        for (const s of c.hookedShips) {
+          if (!s.isItem) s.burnTimer = Math.max(s.burnTimer, 2.5);
+        }
+      }
+
+      if ((this.upgrades.twin_hooks || 0) > 0 && c.hookedShips.length === 1 && !c.hookedShips[0].isItem) {
+        const s = c.hookedShips[0];
+        if (s.weight >= 1.1) {
+          this.damageShip(s, (10 + (this.upgrades.twin_hooks - 1) * 6) * dt, '#ffb74d', true);
+        }
+      }
+    }
+
+    this.physics.updateClawPendulum(c, dt);
+
+    if (c.hookedShips.length > 0) {
+      c.hookedShips.forEach((s, idx) => {
+        const offset = c.hookedShips.length === 2 ? (idx === 0 ? -34 : 34) : 0;
+        s.x = c.clawX + offset;
+        s.y = c.clawY + s.height * 0.52;
+        s.vx = c.clawVx;
+        s.vy = c.clawVy;
+        const targetAng = Math.max(-0.55, Math.min(0.55, -c.clawVx * 0.0012));
+        s.angle += (targetAng - s.angle) * Math.min(1, dt * 8);
+      });
+    }
+  }
+
+  _tryGrabShip() {
+    const c = this.crane;
+    const radius = this.getGrabRadius();
+    const maxHooks = this.getMaxHookCount();
+
+    // 1. 优先检测攻城云梯撕裂
+    for (const s of this.ships) {
+      if (s.sinking || s.hooked || !s.hasLadder || s.ladderBroken || !s.atWall) continue;
+      const ladderTipX = s.x - s.width * 0.5 - 40;
+      const ladderTipY = s.y - 64;
+      if (Math.hypot(c.clawX - ladderTipX, c.clawY - ladderTipY) < radius + 34) {
+        s.ladderBroken = true;
+        s.atWall = false;
+        this.damageShip(s, 46 + (this.upgrades.barbed_claw || 0) * 14, '#ffe066');
+        this.addFloatingText(ladderTipX, ladderTipY - 22, '撕裂云梯! +150', '#ffe066', 25);
+        this.score += 150;
+        this.addEureka(16);
+        this.spawnWoodSplinters(ladderTipX, ladderTipY, 20);
+        this.shakeMag = Math.max(this.shakeMag, 9);
+        AC.sound.playWoodBreak(true);
+        c.state = 'retracting';
+        return;
+      }
+    }
+
+    // 2. 检测海面油桶/补给箱
+    for (const item of this.seaItems) {
+      if (item.sinking || item.hooked) continue;
+      if (Math.hypot(c.clawX - item.x, c.clawY - item.y) < radius + 28) {
+        if (item.kind === 'supply_crate') {
+          item.sinking = true;
+          this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 14);
+          this._spawnLootDrop(item.x, item.y, { wood: 14, iron: 10, ingenuity: 10 });
+          this.addFloatingText(item.x, item.y - 32, '补给箱! +14城墙', '#8ce99a', 23);
+          this.spawnSparks(item.x, item.y, 14, '#8ce99a');
+          AC.sound.playUpgrade();
+          c.state = 'retracting';
+          return;
+        }
+        item.hooked = true;
+        c.hookedShips.push(item);
+        c.state = 'hooked';
+        this.grabGraceTimer = 0.35;
+        c.chainLen = Math.hypot(c.clawX - this.physics.getBoomTip(c).x, c.clawY - this.physics.getBoomTip(c).y);
+        AC.sound.playGrab();
+        return;
+      }
+    }
+
+    // 3. 抓取罗马战舰
+    for (const s of this.ships) {
+      if (s.sinking || s.hooked || c.hookedShips.length >= maxHooks) continue;
+      const hitX = Math.abs(c.clawX - s.x) < s.width * 0.48 + radius;
+      const hitY = Math.abs(c.clawY - s.y) < s.height * 0.65 + radius;
+      if (hitX && hitY) {
+        s.hooked = true;
+        s.thrown = false;
+        s.overcharged = false;
+        s.atWall = false;
+        c.hookedShips.push(s);
+        c.state = 'hooked';
+        this.grabGraceTimer = 0.35;
+        c.chainLen = Math.hypot(c.clawX - this.physics.getBoomTip(c).x, c.clawY - this.physics.getBoomTip(c).y);
+        AC.sound.playGrab();
+        this.spawnSparks(s.x, s.y - 8, 8, '#ffd43b');
+
+        if (maxHooks === 2 && s.weight <= 0.95 && c.hookedShips.length < 2) {
+          for (const other of this.ships) {
+            if (other === s || other.sinking || other.hooked || other.weight > 1.0) continue;
+            if (Math.abs(other.x - s.x) < 110 && Math.abs(other.y - s.y) < 60) {
+              other.hooked = true;
+              c.hookedShips.push(other);
+              this.addFloatingText(other.x, other.y - 36, '双联抓钩!', '#ffe066', 22);
+              break;
+            }
+          }
+        }
+        return;
+      }
+    }
+  }
+
+  _snapChain() {
+    const c = this.crane;
+    AC.sound.playSnap();
+    this.shakeMag = Math.max(this.shakeMag, 12);
+    this.spawnSparks(c.clawX, c.clawY, 22, '#ff6b57');
+    this.addFloatingText(c.clawX, c.clawY - 30, '铁链崩断!', '#ff6b57', 26);
+
+    for (const s of c.hookedShips) {
+      s.hooked = false;
+      s.thrown = true;
+      s.vy = 80;
+      s.vx = (Math.random() - 0.5) * 80;
+      s.peakY = s.y;
+    }
+    this.sweetCharge = 0;
+    c.hookedShips = [];
+    c.reloadTimer = this.getSnapCooldown();
+    this.tension = this.getMaxTension();
+  }
+
+  _updateShips(dt) {
+    for (let i = this.ships.length - 1; i >= 0; i--) {
+      const s = this.ships[i];
+
+      this.physics.updateShipBody(s, dt, {
+        onWaterImpact: (ship, impactSpeed, dropHeight) => {
+          const power = Math.min(1.6, impactSpeed / 400);
+          AC.sound.playSplash(power);
+          this.spawnWaterSplash(ship.x, this.physics.getWaveHeight(ship.x), Math.floor(12 + power * 20));
+          if (impactSpeed > 260) {
+            this.spawnWaterGeyser(ship.x, this.physics.getWaveHeight(ship.x), Math.min(1.5, power));
+            this.shockwaves.push({ x: ship.x, y: this.physics.getWaveHeight(ship.x) + 4, r: 12, maxR: 95 * power, color: 'rgba(235, 250, 255, 0.85)', life: 0.36, maxLife: 0.36 });
+          }
+
+          if (dropHeight > 60 || impactSpeed > 310) {
+            const overMult = ship.overcharged ? 1.55 : 1.0;
+            const dmg = Math.max(20, (dropHeight * 0.45 + impactSpeed * 0.09) * overMult);
+            this.damageShip(ship, dmg, '#ff8787');
+            this.addEureka(8);
+            if (ship.hasTower && !ship.armorBroken && dropHeight > 110) {
+              ship.armorBroken = true;
+              this.addFloatingText(ship.x, ship.y - 68, '摔裂重甲!', '#ffd43b', 24);
+            }
+            this.spawnWoodSplinters(ship.x, ship.y, 14);
+            this.shakeMag = Math.max(this.shakeMag, Math.min(11, dropHeight * 0.045));
+            AC.sound.playWoodBreak(dmg > 45);
+          }
+
+          if (ship.fireReleaseArmed && (this.upgrades.greek_fire || 0) > 0) {
+            ship.fireReleaseArmed = false;
+            const lv = this.upgrades.greek_fire;
+            const blastRadius = 125 + lv * 34;
+            const blastDmg = 38 + lv * 18;
+            this.spawnFireBurst(ship.x, ship.y, 28);
+            this.shockwaves.push({ x: ship.x, y: ship.y, r: 10, maxR: blastRadius, color: '#ff8c2b', life: 0.4, maxLife: 0.4 });
+            this.addFloatingText(ship.x, ship.y - 48, '希腊火爆燃!', '#ff7024', 25);
+            AC.sound.playFireExplosion();
+            this.shakeMag = Math.max(this.shakeMag, 10);
+            for (const other of this.ships) {
+              if (!other.sinking && Math.abs(other.x - ship.x) < blastRadius) {
+                other.burnTimer = Math.max(other.burnTimer, 4.8);
+                this.damageShip(other, blastDmg, '#ff922b');
+              }
+            }
+          }
+          ship.overcharged = false;
+        },
+        onEjectOutOfSea: (ship) => {
+          this.addFloatingText(AC.CONFIG.WORLD_W - 110, 420, '击退至外海!', '#ffe066', 26);
+          this.addEureka(12);
+          this._sinkShip(ship);
+        },
+      });
+
+      // 高速抛掷拖尾记录
+      if (s.thrown && Math.hypot(s.vx, s.vy) > 190) {
+        s.trail.push({ x: s.x, y: s.y, r: s.overcharged ? 18 : 12 });
+        if (s.trail.length > 10) s.trail.shift();
+      } else if (s.trail.length > 0) {
+        s.trail.shift();
+      }
+
+      // 低血量冒黑烟提示战损
+      if (!s.sinking && s.hp < s.maxHp * 0.52 && Math.random() < dt * 4.5) {
+        this.particles.push({
+          x: s.x + (Math.random() - 0.5) * 28,
+          y: s.y - 16,
+          vx: -18 + (Math.random() - 0.5) * 14,
+          vy: -42 - Math.random() * 25,
+          size: 7 + Math.random() * 5,
+          color: 'rgba(60, 52, 46, 0.55)',
+          life: 0.7,
+          maxLife: 0.7,
+          gravity: -18,
+        });
+      }
+
+      if (!s.sinking && s.burnTimer > 0) {
+        s.burnTimer -= dt;
+        s.burnTick += dt;
+        if (s.burnTick >= 0.45) {
+          s.burnTick = 0;
+          const fireLv = this.upgrades.greek_fire || 0;
+          this.damageShip(s, 7 + fireLv * 4, '#ff9838', true);
+          this.spawnFireBurst(s.x + (Math.random() - 0.5) * 28, s.y - 18, 2);
+        }
+      }
+
+      if (!s.sinking && !s.hooked && s.atWall && s.wallDps > 0) {
+        const effDps = s.hasLadder && s.ladderBroken ? s.wallDps * 0.25 : s.wallDps;
+        this.wallHp = Math.max(0, this.wallHp - effDps * dt);
+        if (Math.random() < dt * 2.2) {
+          this.spawnWoodSplinters(AC.CONFIG.WALL_RIGHT_X + 6, AC.CONFIG.SEA_BASE_Y - 18, 2);
+        }
+      }
+
+      if (!s.sinking && !s.hooked && !s.thrown && s.isSapper && s.x <= s.preferredRange + 40) {
+        s.fireTimer -= dt;
+        if (s.fireTimer <= 0) {
+          s.fireTimer = s.fireCooldown;
+          this._fireSapperArrow(s);
+        }
+      }
+
+      if (s.sinking && s.sinkTimer > 1.55) {
+        this.ships.splice(i, 1);
+      }
+    }
+  }
+
+  _updateSeaItems(dt) {
+    for (let i = this.seaItems.length - 1; i >= 0; i--) {
+      const it = this.seaItems[i];
+      if (it.sinking) {
+        this.seaItems.splice(i, 1);
+        continue;
+      }
+      if (it.hooked) continue;
+
+      const waveY = this.physics.getWaveHeight(it.x);
+      if (it.thrown) {
+        it.vy += AC.CONFIG.GRAVITY * dt;
+        it.x += it.vx * dt;
+        it.y += it.vy * dt;
+        it.angle += it.angVel * dt;
+
+        // 火药桶飞行途中撞船直接引爆！
+        if (it.kind === 'fire_barrel') {
+          for (const s of this.ships) {
+            if (!s.sinking && Math.hypot(it.x - s.x, it.y - s.y) < s.width * 0.55 + 20) {
+              this._detonateFireBarrel(it);
+              break;
+            }
+          }
+          if (!it.sinking && it.y >= waveY - 2 && it.vy > 40) {
+            this._detonateFireBarrel(it);
+          }
+        }
+      } else {
+        it.y += (waveY - 6 - it.y) * Math.min(1, dt * 8);
+        it.x += it.vx * dt;
+        it.angle = Math.sin(this.physics.time * 3 + it.id) * 0.14;
+        if (it.x < AC.CONFIG.WALL_RIGHT_X + 26) {
+          if (it.kind === 'supply_crate') {
+            this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 10);
+            this._spawnLootDrop(it.x, it.y, { wood: 10, iron: 8, ingenuity: 6 });
+            AC.sound.playLootPickup();
+          }
+          it.sinking = true;
+        }
+      }
+    }
+  }
+
+  _updateLoots(dt) {
+    for (let i = this.loots.length - 1; i >= 0; i--) {
+      const l = this.loots[i];
+      l.life -= dt;
+      const waveY = this.physics.getWaveHeight(l.x) - 10;
+      if (l.y < waveY) {
+        l.vy += 520 * dt;
+        l.x += l.vx * dt;
+        l.y += l.vy * dt;
+      } else {
+        l.y = waveY + Math.sin(this.physics.time * 4 + l.bobPhase) * 4;
+        l.vx *= 0.92;
+        l.x += l.vx * dt;
+        l.x -= 14 * dt; // 缓慢向城墙漂浮
+      }
+
+      // 铁爪经过自动吸取！
+      if (Math.hypot(this.crane.clawX - l.x, this.crane.clawY - l.y) < this.getGrabRadius() + 26) {
+        this._collectLoot(l);
+        this.loots.splice(i, 1);
+        continue;
+      }
+
+      // 漂到城墙边自动回收
+      if (l.x <= AC.CONFIG.WALL_RIGHT_X + 22) {
+        this._collectLoot(l);
+        this.loots.splice(i, 1);
+        continue;
+      }
+
+      if (l.life <= 0) {
+        this.loots.splice(i, 1);
+      }
+    }
+  }
+
+  _fireSapperArrow(ship) {
+    const aimChain = this.crane.hookedShips.length > 0 && Math.random() < 0.55;
+    const tx = aimChain ? this.crane.clawX : AC.CONFIG.WALL_RIGHT_X - 10;
+    const ty = aimChain ? (this.crane.clawY - 40) : (AC.CONFIG.WALL_TOP_Y + 60 + Math.random() * 80);
+    const sx = ship.x - ship.width * 0.35;
+    const sy = ship.y - ship.height * 0.65;
+    const flightT = 1.05;
+    const vx = (tx - sx) / flightT;
+    const vy = (ty - sy - 0.5 * 360 * flightT * flightT) / flightT;
+
+    this.projectiles.push({ x: sx, y: sy, vx, vy, targetChain: aimChain, life: 2.2 });
+  }
+
+  _updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.life -= dt;
+      p.vy += 360 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (p.targetChain && this.crane.hookedShips.length > 0 && this.eurekaTimer <= 0) {
+        const d = Math.hypot(p.x - this.crane.clawX, p.y - (this.crane.clawY - 35));
+        if (d < 36) {
+          this.tension = Math.min(this.getMaxTension(), this.tension + 16);
+          this.addFloatingText(p.x, p.y - 18, '火矢扰链! +张力', '#ff6b57', 16);
+          this.spawnSparks(p.x, p.y, 8, '#ff7f24');
+          AC.sound.playArrowHit();
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (p.x <= AC.CONFIG.WALL_RIGHT_X && p.y >= AC.CONFIG.WALL_TOP_Y - 20) {
+        this.wallHp = Math.max(0, this.wallHp - 5);
+        this.spawnFireBurst(p.x, p.y, 6);
+        this.addFloatingText(p.x + 28, p.y - 12, '-5 城墙', '#ff6b57', 16);
+        AC.sound.playArrowHit();
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (p.life <= 0 || p.y > AC.CONFIG.WORLD_H) {
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  damageShip(ship, rawDmg, color = '#fff1b8', silentText = false) {
+    if (ship.sinking || ship.isItem || rawDmg <= 0) return;
+    let dmg = rawDmg;
+    if (ship.hasTower && !ship.armorBroken) dmg *= 0.52;
+    ship.hp -= dmg;
+    if (!silentText && dmg >= 8) {
+      this.addFloatingText(
+        ship.x + (Math.random() - 0.5) * 26,
+        ship.y - ship.height * 0.9,
+        `-${Math.round(dmg)}`,
+        color,
+        dmg >= 45 ? 24 : 18
+      );
+    }
+    if (ship.hp <= 0) this._sinkShip(ship);
+  }
+
+  _sinkShip(ship) {
+    if (ship.sinking) return;
+    ship.sinking = true;
+    ship.hp = 0;
+    ship.hooked = false;
+    ship.atWall = false;
+    this.crane.hookedShips = this.crane.hookedShips.filter((s) => s !== ship);
+
+    this.sunkCount++;
+    const bonusMult = this.comboCount >= 2 ? 2 : 1;
+    this.score += ship.score * bonusMult;
+    this.addEureka(ship.hasTower ? 18 : 10);
+
+    // 爆出可捞漂浮战利品！
+    this._spawnLootDrop(ship.x, ship.y, {
+      wood: ship.loot.wood * bonusMult,
+      iron: ship.loot.iron * bonusMult,
+      ingenuity: ship.loot.ingenuity * bonusMult,
+    });
+
+    this.spawnWoodSplinters(ship.x, ship.y, ship.hasTower ? 28 : 20);
+    this.spawnWaterSplash(ship.x, this.physics.getWaveHeight(ship.x), 20);
+    this.spawnWaterGeyser(ship.x, this.physics.getWaveHeight(ship.x), ship.hasTower ? 1.5 : 0.95);
+    if (ship.burnTimer > 0) this.spawnFireBurst(ship.x, ship.y - 10, 16);
+    this.shakeMag = Math.max(this.shakeMag, ship.hasTower ? 14 : 7);
+    this.hitStopTimer = ship.hasTower ? 0.055 : 0.02;
+    AC.sound.playWoodBreak(ship.hasTower);
+  }
+
+  applyUpgrade(upgradeId) {
+    const def = AC.UPGRADES.find((u) => u.id === upgradeId);
+    if (!def) return;
+    const lv = this.upgrades[upgradeId] || 0;
+    const cost = def.cost ? def.cost(lv) : null;
+    if (!this.canAfford(cost)) {
+      this.ui.showToast('资源不足，无法锻造该升级！', 2.0);
+      return;
+    }
+
+    this.spendResources(cost);
+    AC.sound.playUpgrade();
+
+    if (upgradeId === 'wall_repair') {
+      this.wallMaxHp += 10;
+      this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 32);
+    } else {
+      this.upgrades[upgradeId] = lv + 1;
+    }
+
+    this.mode = 'playing';
+    this.ui.hideAllOverlays();
+    this.startWave(this.wave + 1);
+  }
+
+  // 免费保底选项（资源不足时也不卡死）
+  applyFreeSalvage() {
+    AC.sound.playLootPickup();
+    this.resources.wood += 16;
+    this.resources.iron += 12;
+    this.resources.ingenuity += 10;
+    this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 10);
+    this.mode = 'playing';
+    this.ui.hideAllOverlays();
+    this.startWave(this.wave + 1);
+  }
+
+  getUpgradeChoices() {
+    const pool = AC.UPGRADES.filter((u) => (this.upgrades[u.id] || 0) < u.maxLevel);
+    return [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+  }
+
+  // 粒子辅助
+  spawnWaterSplash(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * (0.18 + Math.random() * 0.64);
+      const spd = 95 + Math.random() * 270;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 3 + Math.random() * 5,
+        color: i % 3 === 0 ? '#ffffff' : '#a8e1f0',
+        life: 0.45 + Math.random() * 0.42,
+        maxLife: 0.87,
+        gravity: 620,
+      });
+    }
+  }
+
+  spawnWaterGeyser(x, y, scale = 1.0) {
+    const count = Math.floor(14 * scale);
+    for (let i = 0; i < count; i++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 28 * scale,
+        y,
+        vx: (Math.random() - 0.5) * 90 * scale,
+        vy: (-260 - Math.random() * 220) * scale,
+        size: (5 + Math.random() * 8) * Math.min(1.4, scale),
+        color: i % 2 === 0 ? 'rgba(245, 252, 255, 0.92)' : 'rgba(148, 218, 240, 0.82)',
+        life: 0.55 + Math.random() * 0.35,
+        maxLife: 0.9,
+        gravity: 680,
+      });
+    }
+  }
+
+  spawnWoodSplinters(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 75 + Math.random() * 270;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 95,
+        size: 4 + Math.random() * 7,
+        color: i % 2 === 0 ? '#8c582c' : '#c69a5c',
+        shape: 'splinter',
+        angle: Math.random() * Math.PI,
+        angVel: (Math.random() - 0.5) * 14,
+        life: 0.55 + Math.random() * 0.45,
+        maxLife: 1.0,
+        gravity: 680,
+      });
+    }
+  }
+
+  spawnFireBurst(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 35 + Math.random() * 170;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        size: 5 + Math.random() * 9,
+        color: i % 2 === 0 ? '#ff6d1f' : '#ffd147',
+        life: 0.35 + Math.random() * 0.42,
+        maxLife: 0.77,
+        gravity: -85,
+      });
+    }
+  }
+
+  spawnSparks(x, y, count, color = '#ffe066') {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 210;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45,
+        size: 2.5 + Math.random() * 3,
+        color,
+        life: 0.25 + Math.random() * 0.28,
+        maxLife: 0.53,
+        gravity: 340,
+      });
+    }
+  }
+
+  addFloatingText(x, y, text, color = '#ffe89e', size = 20) {
+    this.floatingTexts.push({ x, y, text, color, size, vy: -52, life: 1.1, maxLife: 1.1 });
+  }
+
+  _updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      p.vy += (p.gravity || 0) * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.angVel) p.angle += p.angVel * dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+  }
+
+  _updateShockwaves(dt) {
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life -= dt;
+      const p = 1 - Math.max(0, sw.life / sw.maxLife);
+      sw.r = sw.maxR * (0.2 + 0.8 * p);
+      if (sw.life <= 0) this.shockwaves.splice(i, 1);
+    }
+  }
+
+  _updateFloatingTexts(dt) {
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.life -= dt;
+      ft.y += ft.vy * dt;
+      ft.vy *= 0.94;
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+    }
+  }
+}
+
+AC.Game = Game;
