@@ -339,6 +339,13 @@ html, body {
   transform: translateY(-1px);
 }
 
+.diff-btn.challenge-btn.selected {
+  background: linear-gradient(180deg, #8c2d1f, #521810);
+  border-color: #ff9f66;
+  color: #ffe8d1;
+  box-shadow: 0 0 18px rgba(255, 100, 60, 0.48);
+}
+
 .skill-btn.turret-damaged {
   border-color: #ff6b57;
   box-shadow: 0 0 10px rgba(255, 95, 75, 0.45);
