@@ -54,7 +54,7 @@ AC.CONFIG = {
     },
     normal: {
       id: 'normal',
-      name: '正常',
+      name: '普通',
       desc: '舰队更密、攻击更猛、会集火炮塔',
       dualSea: false,
       spawnDelayMult: 0.72,
@@ -247,6 +247,26 @@ AC.SHIP_TYPES = {
     stripeColor: '#ff922b',
     isFireship: true,
   },
+  mothership: {
+    id: 'mothership',
+    name: '罗马母舰',
+    enName: 'Roman Mothership',
+    width: 194,
+    height: 58,
+    hp: 340,
+    armor: 65,
+    weight: 2.65,
+    speed: 22,
+    wallDps: 22,
+    score: 950,
+    loot: { wood: 55, iron: 45, ingenuity: 55 },
+    colorHull: '#3b2116',
+    colorTrim: '#d9a441',
+    colorSail: '#e5d0a1',
+    stripeColor: '#8c1814',
+    hasTower: true,
+    isMothership: true,
+  },
 };
 
 AC.UPGRADES = [
@@ -357,8 +377,8 @@ AC.WAVES = [
   { wave: 5, title: '怒涛夹击', waveAmp: 14, waveSpeed: 1.9, spawns: [
     { type: 'ladder', delay: 0.4 }, { type: 'skiff', delay: 2.2 }, { type: 'sapper', delay: 4.0 }, { type: 'skiff', delay: 6.0 }, { type: 'tower', delay: 8.0 }, { type: 'ladder', delay: 11.5 }, { type: 'skiff', delay: 13.5 },
   ]},
-  { wave: 6, title: '双塔逼城', waveAmp: 15, waveSpeed: 2.0, spawns: [
-    { type: 'skiff', delay: 0.4 }, { type: 'tower', delay: 2.0 }, { type: 'sapper', delay: 4.8 }, { type: 'skiff', delay: 6.8 }, { type: 'ladder', delay: 9.0 }, { type: 'tower', delay: 11.8 }, { type: 'skiff', delay: 14.2 },
+  { wave: 6, title: '母舰压境', waveAmp: 15, waveSpeed: 2.0, spawns: [
+    { type: 'skiff', delay: 0.4 }, { type: 'mothership', delay: 2.2 }, { type: 'sapper', delay: 5.2 }, { type: 'skiff', delay: 7.2 }, { type: 'ladder', delay: 9.4 }, { type: 'tower', delay: 12.2 }, { type: 'skiff', delay: 14.5 },
   ]},
   { wave: 7, title: '云梯洪流', waveAmp: 16, waveSpeed: 2.1, spawns: [
     { type: 'ladder', delay: 0.4 }, { type: 'ladder', delay: 2.8 }, { type: 'sapper', delay: 5.0 }, { type: 'skiff', delay: 6.6 }, { type: 'skiff', delay: 8.0 }, { type: 'ladder', delay: 10.2 }, { type: 'tower', delay: 12.6 }, { type: 'skiff', delay: 15.0 },
@@ -366,16 +386,16 @@ AC.WAVES = [
   { wave: 8, title: '工兵齐射', waveAmp: 18, waveSpeed: 2.2, spawns: [
     { type: 'sapper', delay: 0.4 }, { type: 'sapper', delay: 2.4 }, { type: 'skiff', delay: 4.2 }, { type: 'tower', delay: 6.2 }, { type: 'ladder', delay: 9.2 }, { type: 'skiff', delay: 11.0 }, { type: 'ladder', delay: 13.0 }, { type: 'tower', delay: 15.5 },
   ]},
-  { wave: 9, title: '狂澜破城', waveAmp: 20, waveSpeed: 2.35, spawns: [
-    { type: 'skiff', delay: 0.3 }, { type: 'tower', delay: 1.8 }, { type: 'ladder', delay: 4.0 }, { type: 'sapper', delay: 6.2 }, { type: 'skiff', delay: 7.8 }, { type: 'tower', delay: 10.0 }, { type: 'sapper', delay: 12.4 }, { type: 'ladder', delay: 14.4 }, { type: 'skiff', delay: 16.5 },
+  { wave: 9, title: '狂澜母舰', waveAmp: 20, waveSpeed: 2.35, spawns: [
+    { type: 'skiff', delay: 0.3 }, { type: 'mothership', delay: 1.8 }, { type: 'ladder', delay: 4.4 }, { type: 'sapper', delay: 6.5 }, { type: 'skiff', delay: 8.0 }, { type: 'tower', delay: 10.2 }, { type: 'sapper', delay: 12.6 }, { type: 'ladder', delay: 14.6 }, { type: 'skiff', delay: 16.6 },
   ]},
   { wave: 10, title: '黑海舰阵', waveAmp: 21, waveSpeed: 2.45, spawns: [
-    { type: 'tower', delay: 0.4 }, { type: 'skiff', delay: 2.2 }, { type: 'skiff', delay: 3.4 }, { type: 'ladder', delay: 5.0 }, { type: 'sapper', delay: 7.0 }, { type: 'tower', delay: 9.2 }, { type: 'ladder', delay: 11.6 }, { type: 'sapper', delay: 13.8 }, { type: 'tower', delay: 16.0 }, { type: 'skiff', delay: 18.0 },
+    { type: 'tower', delay: 0.4 }, { type: 'skiff', delay: 2.2 }, { type: 'skiff', delay: 3.4 }, { type: 'ladder', delay: 5.0 }, { type: 'sapper', delay: 7.0 }, { type: 'mothership', delay: 9.2 }, { type: 'ladder', delay: 12.0 }, { type: 'sapper', delay: 14.0 }, { type: 'tower', delay: 16.2 }, { type: 'skiff', delay: 18.0 },
   ]},
   { wave: 11, title: '执政官亲征', waveAmp: 22, waveSpeed: 2.55, spawns: [
-    { type: 'skiff', delay: 0.3 }, { type: 'ladder', delay: 1.8 }, { type: 'tower', delay: 3.6 }, { type: 'sapper', delay: 5.8 }, { type: 'ladder', delay: 7.6 }, { type: 'skiff', delay: 9.2 }, { type: 'tower', delay: 11.2 }, { type: 'sapper', delay: 13.4 }, { type: 'tower', delay: 15.6 }, { type: 'ladder', delay: 17.6 }, { type: 'skiff', delay: 19.2 },
+    { type: 'skiff', delay: 0.3 }, { type: 'ladder', delay: 1.8 }, { type: 'mothership', delay: 3.6 }, { type: 'sapper', delay: 6.0 }, { type: 'ladder', delay: 7.8 }, { type: 'skiff', delay: 9.4 }, { type: 'tower', delay: 11.4 }, { type: 'sapper', delay: 13.6 }, { type: 'mothership', delay: 15.8 }, { type: 'ladder', delay: 18.0 }, { type: 'skiff', delay: 19.6 },
   ]},
   { wave: 12, title: '决战叙拉古', waveAmp: 24, waveSpeed: 2.65, spawns: [
-    { type: 'tower', delay: 0.4 }, { type: 'skiff', delay: 1.8 }, { type: 'skiff', delay: 3.0 }, { type: 'sapper', delay: 4.6 }, { type: 'ladder', delay: 6.4 }, { type: 'tower', delay: 8.6 }, { type: 'sapper', delay: 10.8 }, { type: 'ladder', delay: 12.6 }, { type: 'tower', delay: 14.8 }, { type: 'skiff', delay: 16.4 }, { type: 'ladder', delay: 18.0 }, { type: 'tower', delay: 20.0 },
+    { type: 'mothership', delay: 0.4 }, { type: 'skiff', delay: 2.0 }, { type: 'skiff', delay: 3.2 }, { type: 'sapper', delay: 4.8 }, { type: 'ladder', delay: 6.6 }, { type: 'tower', delay: 8.8 }, { type: 'sapper', delay: 11.0 }, { type: 'mothership', delay: 12.8 }, { type: 'tower', delay: 15.2 }, { type: 'skiff', delay: 16.8 }, { type: 'ladder', delay: 18.4 }, { type: 'mothership', delay: 20.2 },
   ]},
 ];
