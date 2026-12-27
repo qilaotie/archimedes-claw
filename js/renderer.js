@@ -165,18 +165,16 @@ class GameRenderer {
     ctx.arc(sunX, sunY, 38, 0, Math.PI * 2);
     ctx.fill();
 
-    // 飘动的复古云朵
+    // 飘动的复古云朵（分开 beginPath 避免交叉缺角）
     ctx.fillStyle = 'rgba(255, 248, 232, 0.62)';
     for (const c of this.clouds) {
       const cx = (c.x + t * c.spd) % (AC.CONFIG.WORLD_W + 260) - 130;
       ctx.save();
       ctx.translate(cx, c.y);
       ctx.scale(c.s, c.s);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 56, 16, 0, 0, Math.PI * 2);
-      ctx.ellipse(-28, 6, 36, 12, 0, 0, Math.PI * 2);
-      ctx.ellipse(30, 5, 42, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, 56, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-28, 6, 36, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(30, 5, 42, 13, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
@@ -834,33 +832,47 @@ class GameRenderer {
 
     // 船帆与桅杆
     if (!s.sailBurned) {
+      const mastTop = -hh - (s.hasTower ? 68 : 54);
       ctx.strokeStyle = '#4e331b';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-4, -hh + 2);
-      ctx.lineTo(-4, -hh - (s.hasTower ? 68 : 54));
+      ctx.moveTo(-2, -hh + 2);
+      ctx.lineTo(-2, mastTop);
       ctx.stroke();
 
-      // 鼓风船帆
-      const billow = Math.sin(t * 2.8 + s.id) * 4;
+      // 饱满的罗马方帆（清晰可见、带红条纹）
+      const billow = Math.sin(t * 2.8 + s.id) * 3;
+      const sailTop = mastTop + 4;
+      const sailBot = -hh - 12;
+      const sailLeft = -24 - billow;
+      const sailRight = 22;
       ctx.fillStyle = s.burnTimer > 0 ? '#8c3f26' : s.colorSail;
+      ctx.strokeStyle = '#5f4628';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(-2, -hh - (s.hasTower ? 62 : 48));
-      ctx.quadraticCurveTo(-24 - billow, -hh - 28, -4, -hh - 10);
-      ctx.lineTo(18, -hh - 14);
-      ctx.quadraticCurveTo(0 - billow, -hh - 32, 16, -hh - (s.hasTower ? 58 : 44));
+      ctx.moveTo(sailLeft + 4, sailTop);
+      ctx.lineTo(sailRight - 2, sailTop + 2);
+      ctx.quadraticCurveTo(sailRight - 8, (sailTop + sailBot) * 0.5, sailRight - 4, sailBot - 2);
+      ctx.lineTo(sailLeft + 6, sailBot);
+      ctx.quadraticCurveTo(sailLeft - 4, (sailTop + sailBot) * 0.5, sailLeft + 4, sailTop);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#755c3c';
-      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 横向桁木
+      ctx.strokeStyle = '#4a2f16';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sailLeft + 1, sailTop + 1);
+      ctx.lineTo(sailRight + 1, sailTop + 3);
       ctx.stroke();
 
       // 罗马红条纹
       ctx.strokeStyle = s.stripeColor;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.moveTo(-8, -hh - 30);
-      ctx.lineTo(10, -hh - 32);
+      ctx.moveTo(sailLeft + 2, (sailTop + sailBot) * 0.5);
+      ctx.lineTo(sailRight - 5, (sailTop + sailBot) * 0.5 + 1);
       ctx.stroke();
     }
 
