@@ -834,6 +834,9 @@ class GameRenderer {
 
       // 5. 铁爪本体（含倒刺/双联/希腊火视觉）
       this._drawClawHead(ctx, c.clawX, c.clawY, c.clawAngle, game, t);
+
+      // 6. 抓钩旁弧形张力条（视线不离铁爪，像旷野之息耐力环一样直觉！）
+      this._drawClawTensionArc(ctx, c, game, t);
     } else {
       // 断链重装提示
       ctx.fillStyle = '#ff6b57';
@@ -934,6 +937,97 @@ class GameRenderer {
     } else {
       drawSingle(0);
     }
+  }
+
+  _drawClawTensionArc(ctx, c, game, t) {
+    const isHooked = c.hookedShips.length > 0;
+    const maxT = game.getMaxTension();
+    const tRatio = Math.max(0, Math.min(1, game.tension / maxT));
+    const isEureka = game.eurekaTimer > 0;
+    if (!isHooked && tRatio <= 0.02 && !isEureka) return;
+
+    const inSweet = tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH && isHooked;
+    const inDanger = tRatio >= AC.CONFIG.DANGER_LEVEL && !isEureka;
+
+    // 自动选择抓钩右侧（靠屏幕右边时翻到左侧），并做危险震颤
+    const onLeft = c.clawX > AC.CONFIG.WORLD_W - 115;
+    const jitterX = inDanger ? (Math.random() - 0.5) * 3.5 : 0;
+    const jitterY = inDanger ? (Math.random() - 0.5) * 3.5 : 0;
+    const cx = c.clawX + jitterX;
+    const cy = c.clawY + 10 + jitterY;
+    const r = 42;
+
+    // 右侧弧形：从下方 (+0.42π) 逆时针向上扫到上方 (-0.42π)，总跨度 0.84π
+    // 左侧弧形：从下方 (+0.58π) 顺时针向上扫到上方 (+1.42π)
+    const span = Math.PI * 0.84;
+    const startA = onLeft ? Math.PI * 0.58 : Math.PI * 0.42;
+    const dir = onLeft ? 1 : -1;
+    const angAt = (u) => startA + dir * span * u;
+    const ccw = !onLeft;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    // 1. 深色底座弧槽
+    ctx.strokeStyle = this.pottery ? 'rgba(18, 13, 10, 0.88)' : 'rgba(20, 14, 9, 0.82)';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, angAt(0), angAt(1), ccw);
+    ctx.stroke();
+
+    // 2. 金色甜区高亮区段 (44% ~ 72%)
+    ctx.strokeStyle = inSweet ? 'rgba(255, 224, 102, 0.95)' : 'rgba(255, 212, 59, 0.36)';
+    ctx.lineWidth = inSweet ? 12 : 9;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, angAt(AC.CONFIG.SWEET_LOW), angAt(AC.CONFIG.SWEET_HIGH), ccw);
+    ctx.stroke();
+
+    // 3. 实时张力填充弧
+    const fillRatio = isEureka ? 1 : tRatio;
+    if (fillRatio > 0.005) {
+      ctx.strokeStyle = isEureka
+        ? '#ffe066'
+        : inDanger
+          ? '#ff4d3d'
+          : inSweet
+            ? '#ffd43b'
+            : (this.pottery ? '#e89658' : '#69db7c');
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, angAt(0), angAt(fillRatio), ccw);
+      ctx.stroke();
+    }
+
+    // 4. 甜区两端刻度点
+    ctx.fillStyle = '#fff3bf';
+    for (const mark of [AC.CONFIG.SWEET_LOW, AC.CONFIG.SWEET_HIGH]) {
+      const a = angAt(mark);
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. 过载蓄力点 / 尤里卡无限标志（显示在弧形中段外侧）
+    const midA = angAt(0.5);
+    const labelX = cx + Math.cos(midA) * (r + 18);
+    const labelY = cy + Math.sin(midA) * (r + 18);
+    ctx.font = 'bold 12px "Noto Serif SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(20, 14, 9, 0.88)';
+    const badge = isEureka
+      ? '∞'
+      : game.sweetCharge >= 2
+        ? '⚡过载'
+        : game.sweetCharge === 1
+          ? '●○'
+          : `${Math.round(tRatio * 100)}%`;
+    ctx.strokeText(badge, labelX, labelY);
+    ctx.fillStyle = isEureka || game.sweetCharge >= 2 ? '#ffe866' : (inDanger ? '#ff6b57' : '#f7ebd2');
+    ctx.fillText(badge, labelX, labelY);
+
+    ctx.restore();
   }
 
   _drawAimGuide(ctx, game) {
