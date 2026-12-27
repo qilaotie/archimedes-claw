@@ -130,14 +130,23 @@ class Game {
 
   start() {
     this.lastTime = performance.now();
+    this._lastErrTime = 0;
     const loop = (now) => {
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
-      this.update(dt);
-      this.renderer.render(this);
-      this.rafId = requestAnimationFrame(loop);
+      try {
+        this.update(dt);
+        this.renderer.render(this);
+      } catch (err) {
+        if (now - this._lastErrTime > 2000) {
+          this._lastErrTime = now;
+          console.error('[ArchimedesClaw] frame error:', err);
+        }
+      } finally {
+        this.rafId = requestAnimationFrame(loop);
+      }
     };
     this.rafId = requestAnimationFrame(loop);
   }
