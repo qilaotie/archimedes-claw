@@ -74,6 +74,14 @@ class GameUI {
         game.setDifficulty(btn.dataset.diff);
       });
     });
+    const hellToggle = document.getElementById('toggle-hell');
+    if (hellToggle) {
+      hellToggle.addEventListener('change', () => {
+        game.setHellMode(hellToggle.checked);
+        const box = document.getElementById('hell-box');
+        if (box) box.classList.toggle('active', hellToggle.checked);
+      });
+    }
     if (this.el.btnRelease) {
       this.el.btnRelease.addEventListener('click', () => {
         AC.sound.unlock();
@@ -180,10 +188,11 @@ class GameUI {
         { t: game.turrets[1], btn: this.el.btnTurret1, sub: this.el.turret1Sub },
       ].forEach(({ t, btn, sub }) => {
         btn.classList.toggle('turret-damaged', t.destroyed || (t.built && t.hp < t.maxHp * 0.4));
+        const c = game.getTurretBuildCost ? game.getTurretBuildCost(t) : t.buildCost;
         if (!t.built) {
-          sub.textContent = `${t.buildCost.wood}木${t.buildCost.iron}铁 造`;
+          sub.textContent = `${c.wood}木${c.iron}铁 造`;
         } else if (t.destroyed) {
-          sub.textContent = `被毁 ${t.buildCost.wood}木${t.buildCost.iron}铁`;
+          sub.textContent = `被毁 ${c.wood}木${c.iron}铁`;
         } else if (t.hp < t.maxHp) {
           sub.textContent = `${Math.ceil(t.hp)}/${t.maxHp} 修`;
         } else if (t.level < 3) {
@@ -234,7 +243,7 @@ class GameUI {
     const choices = game.getUpgradeChoices();
     for (const u of choices) {
       const lv = game.upgrades[u.id] || 0;
-      const cost = u.cost ? u.cost(lv) : null;
+      const cost = game.getUpgradeCost ? game.getUpgradeCost(u, lv) : (u.cost ? u.cost(lv) : null);
       const affordable = game.canAfford(cost);
       const card = document.createElement('button');
       card.className = `upgrade-card ${affordable ? '' : 'cannot-afford'}`;
