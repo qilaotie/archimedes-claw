@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261227k" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261227l" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -97,7 +97,7 @@
   <!-- 标题弹窗 -->
   <section id="overlay-title" class="overlay">
     <div class="panel">
-      <h1 class="game-title">阿基米德之爪</h1>
+      <h1 id="game-title" class="game-title">阿基米德之爪</h1>
       <p class="game-subtitle">移动触控版 · 叙拉古保卫战</p>
       <div class="mob-tips">
         • <strong>手指在海面拖动</strong>：铁爪跟着焦点走，瞄准战舰/<strong>爆破船</strong>/战利品<br />
@@ -118,6 +118,10 @@
         <span>🕹️ 左侧固定摇杆区</span>
         <small>开启后用左下摇杆控吊臂（关闭则为海面拖动焦点）</small>
       </label>
+      <div id="wave-selector" class="wave-selector hidden">
+        <div class="wave-selector-head">🔑 隐藏选关器（选择起始波次）</div>
+        <div id="wave-selector-grid" class="wave-selector-grid"></div>
+      </div>
       <button id="btn-start" class="cta-btn">守卫叙拉古</button><br />
       <a class="link-desktop" href="index.html?desktop=1">切换到电脑版</a>
     </div>
@@ -158,13 +162,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227k"></script>
-  <script src="js/audio.js?v=20261227k"></script>
-  <script src="js/physics.js?v=20261227k"></script>
-  <script src="js/renderer.js?v=20261227k"></script>
-  <script src="js/ui.js?v=20261227k"></script>
-  <script src="js/game.js?v=20261227k"></script>
-  <script src="js/mobile.js?v=20261227k"></script>
+  <script src="js/config.js?v=20261227l"></script>
+  <script src="js/audio.js?v=20261227l"></script>
+  <script src="js/physics.js?v=20261227l"></script>
+  <script src="js/renderer.js?v=20261227l"></script>
+  <script src="js/ui.js?v=20261227l"></script>
+  <script src="js/game.js?v=20261227l"></script>
+  <script src="js/mobile.js?v=20261227l"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
