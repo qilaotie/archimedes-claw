@@ -1644,28 +1644,90 @@ class GameRenderer {
   _drawLoot(ctx, l, t) {
     ctx.save();
     ctx.translate(l.x, l.y);
-    const glow = 14 + Math.sin(t * 6 + l.bobPhase) * 2;
+    const tilt = Math.sin(t * 3.5 + l.bobPhase) * 0.16;
+    ctx.rotate(tilt);
+
+    const glow = 15 + Math.sin(t * 6 + l.bobPhase) * 2.5;
     ctx.fillStyle = l.kind === 'ingenuity'
-      ? 'rgba(255, 224, 102, 0.35)'
+      ? 'rgba(255, 224, 102, 0.38)'
       : l.kind === 'iron'
-        ? 'rgba(195, 205, 215, 0.3)'
-        : 'rgba(218, 165, 112, 0.3)';
+        ? 'rgba(195, 210, 225, 0.30)'
+        : 'rgba(218, 165, 112, 0.30)';
     ctx.beginPath();
     ctx.arc(0, 0, glow, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = l.color;
-    ctx.strokeStyle = '#2d1e12';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const outline = this.pottery ? '#e89d64' : '#2d1e12';
 
-    ctx.fillStyle = '#1f140c';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(l.icon, 0, 4);
+    if (l.kind === 'wood') {
+      // 原木块：横卧圆柱木段 + 右侧浅色年轮端面
+      ctx.fillStyle = this.pottery ? '#3a2214' : '#9c6638';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-11, -6, 18, 12);
+      ctx.strokeRect(-11, -6, 18, 12);
+      // 年轮端面
+      ctx.fillStyle = this.pottery ? '#d98a52' : '#e6c292';
+      ctx.beginPath();
+      ctx.ellipse(7, 0, 4.2, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 木纹横线
+      ctx.strokeStyle = this.pottery ? '#c97842' : '#6b4220';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -2);
+      ctx.lineTo(2, -2);
+      ctx.moveTo(-6, 3);
+      ctx.lineTo(1, 3);
+      ctx.stroke();
+    } else if (l.kind === 'iron') {
+      // 生铁锭：经典梯形金属锭 + 顶部反光面
+      ctx.fillStyle = this.pottery ? '#2c3035' : '#8d99ae';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-11, 5);
+      ctx.lineTo(-7, -6);
+      ctx.lineTo(7, -6);
+      ctx.lineTo(11, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 金属高光斜面
+      ctx.fillStyle = this.pottery ? '#b0bec5' : '#e2eaf0';
+      ctx.beginPath();
+      ctx.moveTo(-6, -5);
+      ctx.lineTo(6, -5);
+      ctx.lineTo(4, -1);
+      ctx.lineTo(-4, -1);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // 灵感值：闪耀金色四角智慧星
+      const rOut = 12;
+      const rIn = 4.6;
+      ctx.fillStyle = '#ffd43b';
+      ctx.strokeStyle = this.pottery ? '#181310' : '#7a4f0c';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 - Math.PI / 2;
+        const r = i % 2 === 0 ? rOut : rIn;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 中心白金亮点
+      ctx.fillStyle = '#fff9db';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
