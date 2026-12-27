@@ -438,6 +438,40 @@ html, body {
   color: #ffe699;
 }
 
+.hell-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  border: 1.5px solid #8a4834;
+  background: rgba(54, 22, 16, 0.68);
+  color: #ffd0b0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.hell-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #ff5722;
+}
+
+.hell-toggle small {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #e0b094;
+}
+
+.hell-toggle.active {
+  border-color: #ff6b3d;
+  background: linear-gradient(180deg, rgba(145, 32, 18, 0.92), rgba(82, 16, 10, 0.96));
+  box-shadow: 0 0 14px rgba(255, 75, 35, 0.55);
+}
+
 .cta-btn {
   background: linear-gradient(180deg, #d99f3c, #a86f1c);
   color: #201307;
