@@ -384,7 +384,7 @@ class Game {
       hp: scaledHp,
       armorBroken: def.armor <= 0,
       sailBurned: false,
-      burnTimer: def.isFireship ? 99 : 0,
+      burnTimer: 0,
       burnTick: 0,
       ladderBroken: false,
       atWall: false,
@@ -1264,7 +1264,7 @@ class Game {
         });
       }
 
-      if (!s.sinking && s.burnTimer > 0) {
+      if (!s.sinking && !s.isFireship && s.burnTimer > 0) {
         s.burnTimer -= dt;
         s.burnTick += dt;
         if (s.burnTick >= 0.45) {
