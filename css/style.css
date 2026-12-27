@@ -387,6 +387,42 @@ html, body {
   box-shadow: 0 0 10px rgba(255, 95, 75, 0.45);
 }
 
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.modal-actions .cta-btn,
+.modal-actions .secondary-btn {
+  width: 240px;
+}
+
+.modal-actions-row {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.secondary-btn {
+  background: rgba(74, 54, 32, 0.88);
+  color: #f3e0b5;
+  border: 2px solid #c69a4b;
+  border-radius: 10px;
+  padding: 11px 28px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.15s;
+}
+
+.secondary-btn:hover {
+  background: rgba(108, 78, 42, 0.96);
+  transform: translateY(-2px);
+}
+
 .skill-name {
   font-size: 13px;
   font-weight: 700;
