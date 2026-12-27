@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261228c" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228d" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -134,15 +134,37 @@
     </div>
   </section>
 
-  <!-- 叙拉古主城模块升级面板（轻点主城石墙进入） -->
-  <section id="overlay-citadel" class="overlay hidden">
-    <div class="panel citadel-panel">
-      <h2 style="font-size:20px;color:#ffe08a;">🏛️ 叙拉古主城 · 模块升级</h2>
-      <div id="citadel-res" class="workshop-res"></div>
-      <div id="citadel-grid" class="citadel-grid"></div>
-      <div class="modal-actions-row" style="margin-top:12px;">
-        <button id="btn-citadel-repair" class="secondary-btn">🪵 修墙 (20木)</button>
-        <button id="btn-citadel-close" class="cta-btn">返回战场</button>
+  <!-- 帝国时代3风格：可交互叙拉古实景主城（轻点主城石墙进入） -->
+  <section id="overlay-citadel" class="overlay citadel-overlay hidden">
+    <div class="citadel-shell">
+      <div class="citadel-topbar">
+        <div class="citadel-title">🏛️ 叙拉古主城</div>
+        <div id="citadel-res" class="workshop-res" style="margin:0;"></div>
+        <div class="citadel-top-btns">
+          <button id="btn-citadel-repair" class="secondary-btn" style="padding:4px 9px;font-size:11px;">🪵 修墙</button>
+          <button id="btn-citadel-close" class="cta-btn" style="padding:5px 12px;font-size:12px;">返回战场</button>
+        </div>
+      </div>
+
+      <div class="citadel-stage">
+        <canvas id="citadel-canvas" width="1000" height="560"></canvas>
+      </div>
+
+      <div id="citadel-inspector" class="citadel-inspector">
+        <div class="insp-left">
+          <span id="insp-icon" class="insp-icon">🏰</span>
+          <div>
+            <div class="insp-name-row">
+              <strong id="insp-name">石砌城防</strong>
+              <span id="insp-pips" class="citadel-pips"></span>
+            </div>
+            <div id="insp-desc" class="insp-desc">轻点城中建筑查看升级。</div>
+          </div>
+        </div>
+        <div class="insp-right">
+          <div id="insp-cost" class="card-cost ok">24木</div>
+          <button id="btn-insp-upgrade" class="cta-btn" style="padding:6px 14px;font-size:13px;">扩建</button>
+        </div>
       </div>
     </div>
   </section>
@@ -177,13 +199,14 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228c"></script>
-  <script src="js/audio.js?v=20261228c"></script>
-  <script src="js/physics.js?v=20261228c"></script>
-  <script src="js/renderer.js?v=20261228c"></script>
-  <script src="js/ui.js?v=20261228c"></script>
-  <script src="js/game.js?v=20261228c"></script>
-  <script src="js/mobile.js?v=20261228c"></script>
+  <script src="js/config.js?v=20261228d"></script>
+  <script src="js/audio.js?v=20261228d"></script>
+  <script src="js/physics.js?v=20261228d"></script>
+  <script src="js/renderer.js?v=20261228d"></script>
+  <script src="js/citadel.js?v=20261228d"></script>
+  <script src="js/ui.js?v=20261228d"></script>
+  <script src="js/game.js?v=20261228d"></script>
+  <script src="js/mobile.js?v=20261228d"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
