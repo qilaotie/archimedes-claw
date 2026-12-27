@@ -11,6 +11,7 @@ class Game {
     this.mode = 'title'; // title | playing | upgrade | paused | victory | defeat
     this.difficulty = 'normal'; // easy | normal | challenge
     this.hellMode = false; // 地狱模式独立开关
+    this.startWaveNum = 1; // 隐藏选关器起始波次
     this.lastTime = 0;
     this.rafId = null;
 
@@ -202,16 +203,27 @@ class Game {
     return Boolean(this.getDiff().dualSea);
   }
 
+  setStartWave(waveNum) {
+    this.startWaveNum = Math.max(1, Math.min(AC.CONFIG.MAX_WAVES, Number(waveNum) || 1));
+  }
+
   startNewGame() {
     AC.sound.unlock();
     this.resetState();
+    const sw = this.startWaveNum || 1;
+    // 跳关时按波次补发适量初始资源，方便直接体验中后期波次与母舰
+    if (sw > 1) {
+      this.resources.wood += (sw - 1) * 28;
+      this.resources.iron += (sw - 1) * 20;
+      this.resources.ingenuity += (sw - 1) * 18;
+    }
     this.mode = 'playing';
-    this.startWave(1);
+    this.startWave(sw);
     this.ui.hideAllOverlays();
     const diffName = this.getDiff().name;
     const msg = this.isDualSea()
-      ? `【挑战模式 · 双面海战】左右两侧同时来袭！快甩动吊臂把爆破船丢回敌群！`
-      : `【${diffName}模式】第 1 波：保护炮塔，小心纵火爆破船撞墙！`;
+      ? `【挑战模式 · 第 ${sw} 波】左右两侧同时来袭！小心爆破船与母舰！`
+      : `【${diffName}模式 · 第 ${sw} 波】保护炮塔，小心纵火爆破船撞墙！`;
     this.ui.showToast(msg, 4.5);
   }
 
