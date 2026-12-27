@@ -12,6 +12,7 @@ class Game {
     this.difficulty = 'normal'; // easy | normal | challenge
     this.hellMode = false; // 地狱模式独立开关
     this.startWaveNum = 1; // 隐藏选关器起始波次
+    this.pendingCatchupUpgrades = 0; // 选关跳波后待补选的工坊强化次数
     this.skin = 'classic'; // classic | pottery (古希腊黑绘陶瓶)
     this.lastTime = 0;
     this.rafId = null;
@@ -220,23 +221,125 @@ class Game {
     this.startWaveNum = Math.max(1, Math.min(AC.CONFIG.MAX_WAVES, Number(waveNum) || 1));
   }
 
+  // 存档 / 读档（localStorage）
+  getSaveInfo() {
+    try {
+      const raw = localStorage.getItem('ac_save_v1');
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !data.wave) return null;
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  saveGame(silent = false) {
+    if (this.mode !== 'playing' && this.mode !== 'paused' && this.mode !== 'upgrade') return false;
+    try {
+      const payload = {
+        v: 1,
+        savedAt: Date.now(),
+        difficulty: this.difficulty,
+        hellMode: this.hellMode,
+        wave: this.wave,
+        wallHp: this.wallHp,
+        wallMaxHp: this.wallMaxHp,
+        score: this.score,
+        sunkCount: this.sunkCount,
+        eureka: this.eureka,
+        resources: { ...this.resources },
+        upgrades: { ...this.upgrades },
+        turrets: this.turrets.map((t) => ({
+          id: t.id,
+          built: t.built,
+          destroyed: t.destroyed,
+          level: t.level,
+          hp: t.hp,
+          maxHp: t.maxHp,
+        })),
+      };
+      localStorage.setItem('ac_save_v1', JSON.stringify(payload));
+      if (!silent) {
+        this.ui.showToast(`💾 已存档（第 ${this.wave} 波 · ${this.getDiff().name}）`, 2.2);
+        AC.sound.playLootPickup();
+      }
+      if (this.ui && this.ui.refreshSaveButton) this.ui.refreshSaveButton(this);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  clearSave() {
+    try { localStorage.removeItem('ac_save_v1'); } catch (_) {}
+    if (this.ui && this.ui.refreshSaveButton) this.ui.refreshSaveButton(this);
+  }
+
+  loadSavedGame() {
+    const data = this.getSaveInfo();
+    if (!data) {
+      this.ui.showToast('暂无可用存档！', 2.0);
+      return;
+    }
+    AC.sound.unlock();
+    this.setDifficulty(data.difficulty || 'normal');
+    this.setHellMode(Boolean(data.hellMode));
+    this.resetState();
+    this.pendingCatchupUpgrades = 0;
+
+    this.wallMaxHp = data.wallMaxHp || AC.CONFIG.WALL_MAX_HP;
+    this.wallHp = Math.max(1, Math.min(this.wallMaxHp, data.wallHp || this.wallMaxHp));
+    this.score = data.score || 0;
+    this.sunkCount = data.sunkCount || 0;
+    this.eureka = data.eureka || 0;
+    if (data.resources) this.resources = { ...this.resources, ...data.resources };
+    if (data.upgrades) this.upgrades = { ...data.upgrades };
+    if (Array.isArray(data.turrets)) {
+      data.turrets.forEach((st) => {
+        const target = this.turrets[st.id];
+        if (target) {
+          target.built = Boolean(st.built);
+          target.destroyed = Boolean(st.destroyed);
+          target.level = st.level || 0;
+          target.maxHp = st.maxHp || target.maxHp;
+          target.hp = Math.min(target.maxHp, st.hp || 0);
+        }
+      });
+    }
+
+    this.mode = 'playing';
+    this.ui.hideAllOverlays();
+    this.startWave(Math.max(1, Math.min(AC.CONFIG.MAX_WAVES, data.wave || 1)));
+    this.ui.showToast(`📂 已读取存档：第 ${this.wave} 波（${this.getDiff().name}）`, 3.2);
+  }
+
   startNewGame() {
     AC.sound.unlock();
     this.resetState();
     const sw = this.startWaveNum || 1;
-    // 跳关时按波次补发适量初始资源，方便直接体验中后期波次与母舰
+    // 选关跳波时按波次补发资源，并允许在开战前补选对应次数的工坊强化！
     if (sw > 1) {
-      this.resources.wood += (sw - 1) * 28;
-      this.resources.iron += (sw - 1) * 20;
-      this.resources.ingenuity += (sw - 1) * 18;
+      this.resources.wood += (sw - 1) * 36;
+      this.resources.iron += (sw - 1) * 28;
+      this.resources.ingenuity += (sw - 1) * 24;
+      this.pendingCatchupUpgrades = sw - 1;
+      this.wave = sw;
+      this.mode = 'upgrade';
+      this.ui.hideAllOverlays();
+      this.ui.showUpgradeModal(this);
+      this.ui.showToast(`🔑 跳至第 ${sw} 波：请先补选 ${sw - 1} 次工坊强化（也可随时跳过直接开战）`, 4.0);
+      return;
     }
+    this.pendingCatchupUpgrades = 0;
     this.mode = 'playing';
-    this.startWave(sw);
+    this.startWave(1);
+    this.saveGame(true);
     this.ui.hideAllOverlays();
     const diffName = this.getDiff().name;
     const msg = this.isDualSea()
-      ? `【挑战模式 · 第 ${sw} 波】左右两侧同时来袭！小心爆破船与母舰！`
-      : `【${diffName}模式 · 第 ${sw} 波】保护炮塔，小心纵火爆破船撞墙！`;
+      ? `【挑战模式 · 第 1 波】左右两侧同时来袭！小心爆破船与母舰！`
+      : `【${diffName}模式 · 第 1 波】保护炮塔，小心纵火爆破船撞墙！`;
     this.ui.showToast(msg, 4.5);
   }
 
@@ -979,6 +1082,7 @@ class Game {
     if (this.wallHp <= 0) {
       this.wallHp = 0;
       this.mode = 'defeat';
+      this.clearSave();
       this.ui.showEndModal(false, this);
       return;
     }
@@ -1000,6 +1104,7 @@ class Game {
         if (this.waveClearDelay <= 0) {
           if (this.wave >= AC.CONFIG.MAX_WAVES) {
             this.mode = 'victory';
+            this.clearSave();
             this.ui.showEndModal(true, this);
           } else {
             this.mode = 'upgrade';
@@ -1792,6 +1897,37 @@ class Game {
     AC.sound.playWoodBreak(ship.hasTower);
   }
 
+  _finishWorkshopStep() {
+    if (this.pendingCatchupUpgrades > 0) {
+      this.pendingCatchupUpgrades--;
+      if (this.pendingCatchupUpgrades > 0) {
+        this.ui.showUpgradeModal(this);
+        return;
+      }
+      // 补选全部完成，直接进入选定的起始波次并自动存档
+      this.mode = 'playing';
+      this.ui.hideAllOverlays();
+      this.startWave(this.wave);
+      this.saveGame(true);
+      this.ui.showToast(`第 ${this.wave} 波开战！（已自动存档）`, 2.6);
+      return;
+    }
+    this.mode = 'playing';
+    this.ui.hideAllOverlays();
+    this.startWave(this.wave + 1);
+    this.saveGame(true);
+  }
+
+  skipCatchupAndStart() {
+    if (this.pendingCatchupUpgrades <= 0) return;
+    this.pendingCatchupUpgrades = 0;
+    this.mode = 'playing';
+    this.ui.hideAllOverlays();
+    this.startWave(this.wave);
+    this.saveGame(true);
+    this.ui.showToast(`第 ${this.wave} 波直接开战！（已自动存档）`, 2.6);
+  }
+
   applyUpgrade(upgradeId) {
     const def = AC.UPGRADES.find((u) => u.id === upgradeId);
     if (!def) return;
@@ -1812,9 +1948,7 @@ class Game {
       this.upgrades[upgradeId] = lv + 1;
     }
 
-    this.mode = 'playing';
-    this.ui.hideAllOverlays();
-    this.startWave(this.wave + 1);
+    this._finishWorkshopStep();
   }
 
   // 免费保底选项（资源不足时也不卡死）
@@ -1824,9 +1958,7 @@ class Game {
     this.resources.iron += 12;
     this.resources.ingenuity += 10;
     this.wallHp = Math.min(this.wallMaxHp, this.wallHp + 10);
-    this.mode = 'playing';
-    this.ui.hideAllOverlays();
-    this.startWave(this.wave + 1);
+    this._finishWorkshopStep();
   }
 
   getUpgradeChoices() {
