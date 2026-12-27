@@ -118,14 +118,20 @@ AC.setupMobileControls = function (game, canvas) {
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
-  // 在海面上拖动手指：吊臂与铁爪实时跟随焦点（开启左侧固定摇杆时停用海面拖焦以免误触）
+  // 在海面上拖动手指：吊臂与铁爪实时跟随焦点；轻点主城石墙可进入主城升级面板！
   canvas.addEventListener('touchstart', (e) => {
     AC.sound.unlock();
-    if (game.mode !== 'playing' || useJoystick) return;
-    e.preventDefault();
+    if (game.mode !== 'playing') return;
     const t = e.changedTouches[0];
-    activeAimTouchId = t.identifier;
     const pt = game.renderer.screenToWorld(t.clientX, t.clientY);
+    if (game.crane.state === 'idle' && game.isPointOnCitadel && game.isPointOnCitadel(pt.x, pt.y)) {
+      e.preventDefault();
+      game.openCitadel();
+      return;
+    }
+    if (useJoystick) return;
+    e.preventDefault();
+    activeAimTouchId = t.identifier;
     game.pointer.x = pt.x;
     game.pointer.y = Math.max(80, pt.y - 36);
     game.pointer.active = true;
