@@ -76,9 +76,12 @@ class Game {
     this.hitStopTimer = 0;
     this.screenFlash = 0;
 
-    // 城墙固定炮塔（1 号位开局赠送一台床弩，2 号位需建造）
+    // 城墙固定炮塔（挑战模式分列中央城墙左右两侧）
+    const dual = this.isDualSea();
     this.turrets = AC.CONFIG.TURRET_SLOTS.map((slot, idx) => ({
       ...slot,
+      x: dual ? (idx === 0 ? AC.CONFIG.DUAL_WALL_RIGHT_X - 24 : AC.CONFIG.DUAL_WALL_LEFT_X + 24) : slot.x,
+      y: dual ? 300 : slot.y,
       built: idx === 0,
       destroyed: false,
       level: idx === 0 ? 1 : 0,
@@ -94,16 +97,22 @@ class Game {
     this.rightClickCooldown = 0;
     this.pulling = false;
 
+    const pivotX = dual ? AC.CONFIG.DUAL_CRANE_PIVOT_X : AC.CONFIG.CRANE_PIVOT_X;
+    const pivotY = dual ? AC.CONFIG.DUAL_CRANE_PIVOT_Y : AC.CONFIG.CRANE_PIVOT_Y;
+    const initLen = dual ? AC.CONFIG.DUAL_BOOM_LEN : AC.CONFIG.BOOM_BASE_LEN;
     const tip = {
-      x: AC.CONFIG.CRANE_PIVOT_X + Math.cos(-0.22) * AC.CONFIG.BOOM_BASE_LEN,
-      y: AC.CONFIG.CRANE_PIVOT_Y + Math.sin(-0.22) * AC.CONFIG.BOOM_BASE_LEN,
+      x: pivotX + Math.cos(-0.22) * initLen,
+      y: pivotY + Math.sin(-0.22) * initLen,
     };
     this.crane = {
       state: 'idle', // idle | dropping | hooked | retracting
+      dualSea: dual,
+      pivotX,
+      pivotY,
       boomAngle: -0.22,
       targetBoomAngle: -0.22,
-      boomLen: AC.CONFIG.BOOM_BASE_LEN,
-      targetBoomLen: AC.CONFIG.BOOM_BASE_LEN,
+      boomLen: initLen,
+      targetBoomLen: initLen,
       chainLen: 118,
       clawX: tip.x,
       clawY: tip.y + 118,
@@ -143,6 +152,10 @@ class Game {
     return AC.CONFIG.DIFFICULTY[this.difficulty] || AC.CONFIG.DIFFICULTY.normal;
   }
 
+  isDualSea() {
+    return Boolean(this.getDiff().dualSea);
+  }
+
   startNewGame() {
     AC.sound.unlock();
     this.resetState();
@@ -150,7 +163,10 @@ class Game {
     this.startWave(1);
     this.ui.hideAllOverlays();
     const diffName = this.getDiff().name;
-    this.ui.showToast(`【${diffName}模式】第 1 波：保护好你的城墙炮塔！按 1/2 可建造/修理炮塔！`, 4.5);
+    const msg = this.isDualSea()
+      ? `【挑战模式 · 双面海战】左右两侧同时来袭！快甩动吊臂把爆破船丢回敌群！`
+      : `【${diffName}模式】第 1 波：保护炮塔，小心纵火爆破船撞墙！`;
+    this.ui.showToast(msg, 4.5);
   }
 
   togglePause() {
@@ -281,23 +297,29 @@ class Game {
     }
   }
 
-  spawnShip(typeId) {
+  spawnShip(typeId, forcedDir = null) {
     const def = AC.SHIP_TYPES[typeId];
     if (!def) return;
     const diff = this.getDiff();
-    const spawnX = AC.CONFIG.WORLD_W + def.width * 0.6 + Math.random() * 60;
+    const dual = this.isDualSea();
+    const dir = forcedDir !== null ? forcedDir : (dual && Math.random() < 0.5 ? 1 : -1);
+    const spawnX = dir === -1
+      ? AC.CONFIG.WORLD_W + def.width * 0.6 + Math.random() * 50
+      : -def.width * 0.6 - Math.random() * 50;
     const waveY = this.physics.getWaveHeight(spawnX);
     const scaledHp = Math.round(def.hp * diff.enemyHpMult);
     const ship = {
       id: this.nextShipId++,
       type: typeId,
       ...def,
+      dualSea: dual,
+      dir,
       speed: def.speed * diff.enemySpeedMult,
       wallDps: def.wallDps * diff.enemyDpsMult,
       fireCooldown: def.fireCooldown ? def.fireCooldown * diff.sapperFireMult : 0,
       x: spawnX,
       y: waveY - def.height * 0.14,
-      vx: -def.speed * 0.5,
+      vx: dir * def.speed * 0.5,
       vy: 0,
       angle: 0,
       angVel: 0,
@@ -305,7 +327,7 @@ class Game {
       hp: scaledHp,
       armorBroken: def.armor <= 0,
       sailBurned: false,
-      burnTimer: 0,
+      burnTimer: def.isFireship ? 99 : 0,
       burnTick: 0,
       ladderBroken: false,
       atWall: false,
@@ -319,23 +341,34 @@ class Game {
       alpha: 1,
       trail: [],
       fireTimer: def.isSapper ? (2.5 + Math.random() * 2.0) : 0,
-      preferredRange: def.isSapper ? (def.stopRangeMin + Math.random() * (def.stopRangeMax - def.stopRangeMin)) : 0,
+      preferredRange: def.isSapper
+        ? (dir === -1
+          ? (dual ? 920 + Math.random() * 210 : def.stopRangeMin + Math.random() * (def.stopRangeMax - def.stopRangeMin))
+          : (150 + Math.random() * 210))
+        : 0,
       hitCooldowns: {},
     };
     this.ships.push(ship);
   }
 
   spawnSeaItem() {
-    const isBarrel = Math.random() < 0.68;
-    const spawnX = AC.CONFIG.WORLD_W + 40;
+    // 三个模式统一将原“火药桶”替换为“爆破船”，补给箱保留
+    if (Math.random() < 0.68) {
+      this.spawnShip('fireship');
+      this.addFloatingText(this.isDualSea() ? AC.CONFIG.WORLD_W * 0.5 : AC.CONFIG.WORLD_W - 180, AC.CONFIG.SEA_BASE_Y - 72, '纵火爆破船逼近!', '#ff922b', 22);
+      return;
+    }
+    const dual = this.isDualSea();
+    const fromLeft = dual && Math.random() < 0.5;
+    const spawnX = fromLeft ? -40 : AC.CONFIG.WORLD_W + 40;
     const item = {
       id: this.nextShipId++,
-      kind: isBarrel ? 'fire_barrel' : 'supply_crate',
-      width: isBarrel ? 36 : 40,
-      height: isBarrel ? 36 : 34,
+      kind: 'supply_crate',
+      width: 40,
+      height: 34,
       x: spawnX,
       y: this.physics.getWaveHeight(spawnX) - 8,
-      vx: -38 - Math.random() * 14,
+      vx: fromLeft ? 42 : -42,
       vy: 0,
       angle: 0,
       angVel: 0,
@@ -350,7 +383,7 @@ class Game {
       trail: [],
     };
     this.seaItems.push(item);
-    this.addFloatingText(AC.CONFIG.WORLD_W - 140, AC.CONFIG.SEA_BASE_Y - 56, isBarrel ? '希腊火油桶漂来!' : '补给箱漂来!', isBarrel ? '#ff922b' : '#8ce99a', 19);
+    this.addFloatingText(fromLeft ? 150 : AC.CONFIG.WORLD_W - 150, AC.CONFIG.SEA_BASE_Y - 56, '补给箱漂来!', '#8ce99a', 19);
   }
 
   _spawnLootDrop(x, y, loot) {
@@ -611,7 +644,7 @@ class Game {
       this.mirrorCooldown = Math.max(4.0, this.mirrorMaxCooldown - (lv - 1) * 1.4);
     }
     this.mirrorBeam = {
-      x1: 112,
+      x1: this.isDualSea() ? AC.CONFIG.DUAL_CRANE_PIVOT_X : 112,
       y1: AC.CONFIG.TOWER_TOP_Y - 50,
       x2: target.x,
       y2: target.y - 18,
@@ -637,35 +670,51 @@ class Game {
     AC.sound.playMirror();
   }
 
-  _detonateFireBarrel(barrel) {
-    if (barrel.sinking) return;
-    barrel.sinking = true;
+  _detonateFireship(ship, hitWall = false) {
+    if (ship.sinking) return;
+    ship.sinking = true;
+    ship.hp = 0;
+    ship.hooked = false;
+    ship.atWall = false;
+    this.crane.hookedShips = this.crane.hookedShips.filter((s) => s !== ship);
+
     const blastR = 195;
-    this.spawnFireBurst(barrel.x, barrel.y, 40);
-    this.spawnWaterGeyser(barrel.x, this.physics.getWaveHeight(barrel.x), 1.4);
-    this.shockwaves.push({ x: barrel.x, y: barrel.y, r: 14, maxR: blastR, color: '#ff8c2b', life: 0.45, maxLife: 0.45 });
-    this.addFloatingText(barrel.x, barrel.y - 50, '希腊火大爆炸!!', '#ff7024', 30);
+    this.spawnFireBurst(ship.x, ship.y, 44);
+    this.spawnWaterGeyser(ship.x, this.physics.getWaveHeight(ship.x), 1.45);
+    this.shockwaves.push({ x: ship.x, y: ship.y, r: 14, maxR: blastR, color: '#ff7024', life: 0.48, maxLife: 0.48 });
     this.shakeMag = Math.max(this.shakeMag, 16);
-    this.screenFlash = 0.38;
+    this.screenFlash = 0.4;
     this.hitStopTimer = 0.06;
-    this.addEureka(16);
     AC.sound.playFireExplosion();
 
+    if (hitWall) {
+      const dmg = this.getDiff().fireshipWallDmg || 26;
+      this.wallHp = Math.max(0, this.wallHp - dmg);
+      this.addFloatingText(ship.x, ship.y - 54, `爆破船撞墙! -${dmg}`, '#ff5d47', 28);
+      // 同时炸伤城墙炮塔
+      for (const t of this.turrets) {
+        if (t.built && !t.destroyed) this.damageTurret(t, Math.round(dmg * 0.65), true);
+      }
+      return;
+    }
+
+    this.addFloatingText(ship.x, ship.y - 52, '爆破船引爆敌阵!!', '#ff922b', 30);
+    this.addEureka(16);
     let hits = 0;
     for (const s of this.ships) {
-      if (!s.sinking && Math.abs(s.x - barrel.x) < blastR) {
+      if (s !== ship && !s.sinking && Math.abs(s.x - ship.x) < blastR) {
         hits++;
         s.burnTimer = Math.max(s.burnTimer, 7.0);
         s.sailBurned = true;
         if (s.hasTower) s.armorBroken = true;
-        this.damageShip(s, 88, '#ff922b');
-        s.vy = -210;
-        s.vx += (s.x >= barrel.x ? 1 : -1) * 210;
+        this.damageShip(s, 92, '#ff922b');
+        s.vy = -220;
+        s.vx += (s.x >= ship.x ? 1 : -1) * 220;
         s.thrown = true;
         s.peakY = s.y;
       }
     }
-    this.score += hits * 120;
+    this.score += hits * 140;
   }
 
   update(dt) {
@@ -753,8 +802,16 @@ class Game {
     this._updateSeaItems(dt);
     this._updateLoots(dt);
 
-    // 多米诺保龄球碰撞
+    // 多米诺保龄球碰撞（若任一方为爆破船，直接引爆！）
     this.physics.resolveShipCollisions(this.ships, (a, b, relSpeed, cx, cy) => {
+      if (a.isFireship) {
+        this._detonateFireship(a, false);
+        return;
+      }
+      if (b.isFireship) {
+        this._detonateFireship(b, false);
+        return;
+      }
       const flingMult = this.getFlingMultiplier();
       const overMult = a.overcharged || b.overcharged ? 1.8 : 1.0;
       const baseDmg = Math.min(180, relSpeed * 0.165 * flingMult * overMult);
@@ -831,34 +888,35 @@ class Game {
 
   _updateCrane(dt) {
     const c = this.crane;
-    const pivotX = AC.CONFIG.CRANE_PIVOT_X;
-    const pivotY = AC.CONFIG.CRANE_PIVOT_Y;
-
-    if (this.keys.KeyA || this.keys.ArrowLeft) {
-      c.targetBoomLen = Math.max(AC.CONFIG.BOOM_MIN_LEN, c.targetBoomLen - 290 * dt);
-      this.pointer.active = false;
-    }
-    if (this.keys.KeyD || this.keys.ArrowRight) {
-      c.targetBoomLen = Math.min(AC.CONFIG.BOOM_MAX_LEN, c.targetBoomLen + 290 * dt);
-      this.pointer.active = false;
-    }
-    if (this.keys.KeyW || this.keys.ArrowUp) {
-      c.targetBoomAngle = Math.max(AC.CONFIG.BOOM_MIN_ANGLE, c.targetBoomAngle - 1.35 * dt);
-      this.pointer.active = false;
-    }
+    const pivotX = c.pivotX !== undefined ? c.pivotX : AC.CONFIG.CRANE_PIVOT_X;
+    const pivotY = c.pivotY !== undefined ? c.pivotY : AC.CONFIG.CRANE_PIVOT_Y;
 
     if (this.pointer.active) {
-      const dx = Math.max(120, this.pointer.x - pivotX);
-      const dy = this.pointer.y - pivotY;
-      const desiredLen = Math.min(AC.CONFIG.BOOM_MAX_LEN, Math.max(AC.CONFIG.BOOM_MIN_LEN, Math.hypot(dx, Math.min(80, dy)) * 0.92));
-      const desiredAngle = Math.min(AC.CONFIG.BOOM_MAX_ANGLE, Math.max(AC.CONFIG.BOOM_MIN_ANGLE, Math.atan2(dy - 140, dx)));
-      c.targetBoomLen = desiredLen;
-      c.targetBoomAngle = desiredAngle;
+      if (this.isDualSea()) {
+        // 挑战模式：吊臂可 180° 左右自由摆头，横跨左右两片海！
+        const dx = this.pointer.x - pivotX;
+        const dy = this.pointer.y - pivotY;
+        const desiredLen = Math.min(AC.CONFIG.BOOM_MAX_LEN * 0.9, Math.max(195, Math.hypot(dx, Math.min(60, dy)) * 0.94));
+        const safeDx = Math.abs(dx) < 28 ? (dx >= 0 ? 28 : -28) : dx;
+        const desiredAngle = Math.atan2(dy - 120, safeDx);
+        c.targetBoomLen = desiredLen;
+        c.targetBoomAngle = desiredAngle;
+      } else {
+        const dx = Math.max(120, this.pointer.x - pivotX);
+        const dy = this.pointer.y - pivotY;
+        const desiredLen = Math.min(AC.CONFIG.BOOM_MAX_LEN, Math.max(AC.CONFIG.BOOM_MIN_LEN, Math.hypot(dx, Math.min(80, dy)) * 0.92));
+        const desiredAngle = Math.min(AC.CONFIG.BOOM_MAX_ANGLE, Math.max(AC.CONFIG.BOOM_MIN_ANGLE, Math.atan2(dy - 140, dx)));
+        c.targetBoomLen = desiredLen;
+        c.targetBoomAngle = desiredAngle;
+      }
     }
 
     const breeze = Math.sin(this.physics.time * 1.15) * 0.018;
     const prevAngle = c.boomAngle;
-    c.boomAngle += (c.targetBoomAngle + breeze - c.boomAngle) * Math.min(1, dt * 8.5);
+    let deltaA = c.targetBoomAngle + breeze - c.boomAngle;
+    while (deltaA > Math.PI) deltaA -= Math.PI * 2;
+    while (deltaA < -Math.PI) deltaA += Math.PI * 2;
+    c.boomAngle += deltaA * Math.min(1, dt * 8.5);
     c.boomLen += (c.targetBoomLen - c.boomLen) * Math.min(1, dt * 9.0);
     c.gearAngle += (c.boomAngle - prevAngle) * 3.5;
     c.counterweightOffset = this.upgrades.counterweight || 0;
@@ -1070,6 +1128,10 @@ class Game {
 
       this.physics.updateShipBody(s, dt, {
         onWaterImpact: (ship, impactSpeed, dropHeight) => {
+          if (ship.isFireship && impactSpeed > 220) {
+            this._detonateFireship(ship, false);
+            return;
+          }
           const power = Math.min(1.6, impactSpeed / 400);
           AC.sound.playSplash(power);
           this.spawnWaterSplash(ship.x, this.physics.getWaveHeight(ship.x), Math.floor(12 + power * 20));
@@ -1152,17 +1214,23 @@ class Game {
         }
       }
 
-      if (!s.sinking && !s.hooked && s.atWall && s.wallDps > 0) {
-        const effDps = s.hasLadder && s.ladderBroken ? s.wallDps * 0.25 : s.wallDps;
-        this.wallHp = Math.max(0, this.wallHp - effDps * dt);
-        // 贴墙云梯舰与塔舰也会顺便攻击城墙炮塔
-        const aliveTurrets = this.turrets.filter((t) => t.built && !t.destroyed);
-        if (aliveTurrets.length > 0) {
-          const targetT = aliveTurrets[0];
-          this.damageTurret(targetT, effDps * 0.42 * dt, true);
+      if (!s.sinking && !s.hooked && s.atWall) {
+        if (s.isFireship) {
+          this._detonateFireship(s, true);
+          continue;
         }
-        if (Math.random() < dt * 2.2) {
-          this.spawnWoodSplinters(AC.CONFIG.WALL_RIGHT_X + 6, AC.CONFIG.SEA_BASE_Y - 18, 2);
+        if (s.wallDps > 0) {
+          const effDps = s.hasLadder && s.ladderBroken ? s.wallDps * 0.25 : s.wallDps;
+          this.wallHp = Math.max(0, this.wallHp - effDps * dt);
+          const aliveTurrets = this.turrets.filter((t) => t.built && !t.destroyed);
+          if (aliveTurrets.length > 0) {
+            const targetT = aliveTurrets[0];
+            this.damageTurret(targetT, effDps * 0.42 * dt, true);
+          }
+          if (Math.random() < dt * 2.2) {
+            const hitWallX = s.dir === 1 ? AC.CONFIG.DUAL_WALL_LEFT_X - 6 : (this.isDualSea() ? AC.CONFIG.DUAL_WALL_RIGHT_X + 6 : AC.CONFIG.WALL_RIGHT_X + 6);
+            this.spawnWoodSplinters(hitWallX, AC.CONFIG.SEA_BASE_Y - 18, 2);
+          }
         }
       }
 
@@ -1523,7 +1591,10 @@ class Game {
         dmg >= 45 ? 24 : 18
       );
     }
-    if (ship.hp <= 0) this._sinkShip(ship);
+    if (ship.hp <= 0) {
+      if (ship.isFireship) this._detonateFireship(ship, false);
+      else this._sinkShip(ship);
+    }
   }
 
   _sinkShip(ship) {
