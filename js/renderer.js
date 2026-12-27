@@ -48,16 +48,31 @@ class GameRenderer {
 
   render(game) {
     const ctx = this.ctx;
-    ctx.save();
+    // 每帧强制检测尺寸变化与重置变换矩阵，防止分屏缩放或异常状态导致纯色黑/蓝屏
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const expectW = Math.floor(window.innerWidth * dpr);
+    const expectH = Math.floor(window.innerHeight * dpr);
+    if (expectW > 0 && expectH > 0 && (Math.abs(this.canvas.width - expectW) > 2 || Math.abs(this.canvas.height - expectH) > 2 || !this.scale || !Number.isFinite(this.scale))) {
+      this.resize();
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#14334a';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
     // 屏幕震动
-    const shakeX = game.shakeMag > 0 ? (Math.random() * 2 - 1) * game.shakeMag : 0;
-    const shakeY = game.shakeMag > 0 ? (Math.random() * 2 - 1) * game.shakeMag : 0;
+    const shakeMag = Number.isFinite(game.shakeMag) ? Math.min(24, Math.max(0, game.shakeMag)) : 0;
+    const shakeX = shakeMag > 0 ? (Math.random() * 2 - 1) * shakeMag : 0;
+    const shakeY = shakeMag > 0 ? (Math.random() * 2 - 1) * shakeMag : 0;
 
-    ctx.translate(this.offsetX + shakeX * this.scale, this.offsetY + shakeY * this.scale);
-    ctx.scale(this.scale, this.scale);
+    ctx.save();
+    ctx.setTransform(
+      this.scale, 0, 0, this.scale,
+      this.offsetX + shakeX * this.scale,
+      this.offsetY + shakeY * this.scale
+    );
 
     const t = game.physics.time;
 
