@@ -423,6 +423,14 @@ html, body {
   transform: translateY(-2px);
 }
 
+.hidden { display: none !important; }
+
+.continue-btn {
+  border-color: #8ce99a;
+  color: #d3f9d8;
+  background: linear-gradient(180deg, rgba(46, 84, 52, 0.9), rgba(28, 52, 32, 0.95));
+}
+
 /* 隐藏选关器 */
 .wave-selector {
   margin: 0 auto 16px;
