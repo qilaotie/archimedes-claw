@@ -582,6 +582,77 @@ html, body {
   flex-wrap: wrap;
 }
 
+/* 左侧固定摇杆区 */
+.mob-joystick {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(64, 44, 24, 0.45), rgba(32, 22, 12, 0.72));
+  border: 2px solid rgba(214, 170, 85, 0.78);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  z-index: 13;
+}
+
+.mob-joystick.hidden {
+  display: none;
+}
+
+.mob-joy-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e6b450, #996518);
+  border: 2px solid #fff0b3;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 开启左侧固定摇杆时，左下技能区自动向右移开不遮挡 */
+body.joystick-on #mob-skills {
+  left: calc(max(18px, env(safe-area-inset-left)) + 132px);
+}
+
+.joy-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  border: 1.5px solid #8a6c3a;
+  background: rgba(42, 30, 18, 0.72);
+  color: #f3e0b5;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.joy-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #d99f3c;
+}
+
+.joy-toggle small {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #d4b986;
+}
+
+.joy-toggle.active {
+  border-color: #ffe28a;
+  background: rgba(88, 60, 28, 0.9);
+}
+
 .secondary-btn {
   background: rgba(74, 54, 32, 0.9);
   color: #f3e0b5;
