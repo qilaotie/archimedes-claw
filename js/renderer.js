@@ -4,7 +4,8 @@ window.AC = window.AC || {};
 class GameRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    // 使用稳定的 2D 上下文配置，避免部分 Windows GPU / 浏览器分屏下的 Skia 瓦片花屏或图层丢失
+    this.ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true }) || canvas.getContext('2d');
     this.clouds = [
       { x: 180, y: 88, s: 1.0, spd: 8 },
       { x: 520, y: 66, s: 1.35, spd: 6 },
@@ -19,11 +20,10 @@ class GameRenderer {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.canvas.width = Math.floor(w * dpr);
-    this.canvas.height = Math.floor(h * dpr);
+    const w = Math.max(320, Math.floor(window.innerWidth));
+    const h = Math.max(240, Math.floor(window.innerHeight));
+    this.canvas.width = w;
+    this.canvas.height = h;
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
 
@@ -48,12 +48,20 @@ class GameRenderer {
 
   render(game) {
     const ctx = this.ctx;
-    // 每帧强制检测尺寸变化与重置变换矩阵，防止分屏缩放或异常状态导致纯色黑/蓝屏
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const expectW = Math.floor(window.innerWidth * dpr);
-    const expectH = Math.floor(window.innerHeight * dpr);
-    if (expectW > 0 && expectH > 0 && (Math.abs(this.canvas.width - expectW) > 2 || Math.abs(this.canvas.height - expectH) > 2 || !this.scale || !Number.isFinite(this.scale))) {
-      this.resize();
+    // 严格限制 DPR 为 1（高分屏 2D 矢量足够清晰，且彻底杜绝分屏高 DPR 下的瓦片渲染异常）
+    const dpr = 1;
+    const expectW = Math.max(320, Math.floor(window.innerWidth * dpr));
+    const expectH = Math.max(240, Math.floor(window.innerHeight * dpr));
+    if (Math.abs(this.canvas.width - expectW) > 2 || Math.abs(this.canvas.height - expectH) > 2 || !this.scale || !Number.isFinite(this.scale)) {
+      this.canvas.width = expectW;
+      this.canvas.height = expectH;
+      this.canvas.style.width = `${expectW}px`;
+      this.canvas.style.height = `${expectH}px`;
+      const scaleX = this.canvas.width / AC.CONFIG.WORLD_W;
+      const scaleY = this.canvas.height / AC.CONFIG.WORLD_H;
+      this.scale = Math.max(scaleX, scaleY);
+      this.offsetX = (this.canvas.width - AC.CONFIG.WORLD_W * this.scale) * 0.5;
+      this.offsetY = (this.canvas.height - AC.CONFIG.WORLD_H * this.scale) * 0.5;
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
