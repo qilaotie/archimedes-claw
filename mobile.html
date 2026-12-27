@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261227l" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261227m" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -118,6 +118,11 @@
         <span>🕹️ 左侧固定摇杆区</span>
         <small>开启后用左下摇杆控吊臂（关闭则为海面拖动焦点）</small>
       </label>
+      <div class="skin-selector">
+        <span class="skin-label">🎨 皮肤：</span>
+        <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
+        <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
+      </div>
       <div id="wave-selector" class="wave-selector hidden">
         <div class="wave-selector-head">🔑 隐藏选关器（选择起始波次）</div>
         <div id="wave-selector-grid" class="wave-selector-grid"></div>
@@ -143,6 +148,10 @@
       <h2 style="font-size:24px;color:#ffe08a;margin-bottom:14px;">菜单 / 已暂停</h2>
       <div class="modal-actions">
         <button id="btn-resume" class="cta-btn">继续战斗</button>
+        <div class="skin-selector" style="margin:2px 0;">
+          <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
+          <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
+        </div>
         <button id="btn-pause-restart" class="secondary-btn">重开本局</button>
         <button class="secondary-btn btn-to-menu">切换模式（回标题页）</button>
       </div>
@@ -162,13 +171,13 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261227l"></script>
-  <script src="js/audio.js?v=20261227l"></script>
-  <script src="js/physics.js?v=20261227l"></script>
-  <script src="js/renderer.js?v=20261227l"></script>
-  <script src="js/ui.js?v=20261227l"></script>
-  <script src="js/game.js?v=20261227l"></script>
-  <script src="js/mobile.js?v=20261227l"></script>
+  <script src="js/config.js?v=20261227m"></script>
+  <script src="js/audio.js?v=20261227m"></script>
+  <script src="js/physics.js?v=20261227m"></script>
+  <script src="js/renderer.js?v=20261227m"></script>
+  <script src="js/ui.js?v=20261227m"></script>
+  <script src="js/game.js?v=20261227m"></script>
+  <script src="js/mobile.js?v=20261227m"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
