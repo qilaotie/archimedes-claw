@@ -701,3 +701,43 @@ body.joystick-on #mob-skills {
   border-color: #fff0a6;
   color: #201307;
 }
+
+.skin-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.skin-label { font-size: 11.5px; color: #e2c794; font-weight: 700; }
+
+.skin-btn {
+  background: rgba(34, 24, 15, 0.85);
+  border: 1.5px solid #9c793e;
+  color: #e6d1a4;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.skin-btn.selected {
+  background: linear-gradient(180deg, #c96d3b, #8c3f1c);
+  border-color: #f4c08a;
+  color: #fff3de;
+}
+
+body.skin-pottery .hud-group,
+body.skin-pottery .panel,
+body.skin-pottery .skill-btn,
+body.skin-pottery .upgrade-card {
+  background: rgba(20, 15, 12, 0.94);
+  border-color: #d97c46;
+}
+
+body.skin-pottery #btn-mob-primary {
+  background: radial-gradient(circle at 35% 30%, #d97c46, #8c3c19);
+  border-color: #f5c396;
+  color: #14100d;
+}
