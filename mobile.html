@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261228j" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228k" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -63,6 +63,14 @@
     <button id="btn-spring" class="skill-btn" disabled>
       <span class="skill-name">⚡ 弹簧</span>
       <span class="skill-sub" id="spring-sub">未安装</span>
+    </button>
+    <button id="btn-oil" class="skill-btn">
+      <span class="skill-name">🛢️ 火油</span>
+      <span class="skill-sub" id="oil-sub">25木18灵</span>
+    </button>
+    <button id="btn-rain" class="skill-btn">
+      <span class="skill-name">🌧️ 箭雨</span>
+      <span class="skill-sub" id="rain-sub">30木22铁</span>
     </button>
     <button id="btn-eureka" class="skill-btn eureka-btn" disabled>
       <span class="skill-name">💡 尤里卡</span>
@@ -226,15 +234,15 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228j"></script>
-  <script src="js/audio.js?v=20261228j"></script>
-  <script src="js/physics.js?v=20261228j"></script>
-  <script src="js/renderer.js?v=20261228j"></script>
-  <script src="js/citadel.js?v=20261228j"></script>
-  <script src="js/guestbook.js?v=20261228j"></script>
-  <script src="js/ui.js?v=20261228j"></script>
-  <script src="js/game.js?v=20261228j"></script>
-  <script src="js/mobile.js?v=20261228j"></script>
+  <script src="js/config.js?v=20261228k"></script>
+  <script src="js/audio.js?v=20261228k"></script>
+  <script src="js/physics.js?v=20261228k"></script>
+  <script src="js/renderer.js?v=20261228k"></script>
+  <script src="js/citadel.js?v=20261228k"></script>
+  <script src="js/guestbook.js?v=20261228k"></script>
+  <script src="js/ui.js?v=20261228k"></script>
+  <script src="js/game.js?v=20261228k"></script>
+  <script src="js/mobile.js?v=20261228k"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
