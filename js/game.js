@@ -1452,8 +1452,22 @@ class Game {
     const breeze = Math.sin(this.physics.time * 1.15) * 0.018;
     const prevAngle = c.boomAngle;
     const deltaA = c.targetBoomAngle + breeze - c.boomAngle;
-    c.boomAngle += deltaA * Math.min(1, dt * 8.5);
-    c.boomLen += (c.targetBoomLen - c.boomLen) * Math.min(1, dt * 9.0);
+    // 勾住大型重舰时吊臂抬升与摆动会有真实的惯性阻滞感
+    let cargoSizeMass = 0;
+    if (c.hookedShips.length > 0) {
+      for (const s of c.hookedShips) {
+        if (s.isItem) {
+          cargoSizeMass += 0.45;
+        } else {
+          const w = this.physics.getShipEffectiveWeight(s);
+          const hullScale = Math.sqrt(((s.width || 74) * (s.height || 32)) / 2368);
+          cargoSizeMass += w * (0.65 + 0.35 * hullScale);
+        }
+      }
+    }
+    const boomAgility = c.hookedShips.length > 0 ? Math.max(0.45, 1 / (0.82 + cargoSizeMass * 0.25)) : 1.0;
+    c.boomAngle += deltaA * Math.min(1, dt * 8.5 * boomAgility);
+    c.boomLen += (c.targetBoomLen - c.boomLen) * Math.min(1, dt * 9.0 * boomAgility);
     c.gearAngle += (c.boomAngle - prevAngle) * 3.5;
     c.counterweightOffset = this.upgrades.counterweight || 0;
 
@@ -1502,20 +1516,29 @@ class Game {
 
       const maxT = this.getMaxTension();
       const totalWeight = c.hookedShips.reduce((sum, s) => sum + (s.isItem ? 0.45 : this.physics.getShipEffectiveWeight(s)), 0);
+      // 综合船只重量与船体尺寸（越大越重的战舰，提拉/急拉/水阻产生的张力越剧烈）
+      const sizeFactor = c.hookedShips.reduce((sum, s) => {
+        if (s.isItem) return sum + 0.45;
+        const w = this.physics.getShipEffectiveWeight(s);
+        const hullScale = Math.sqrt(((s.width || 74) * (s.height || 32)) / 2368);
+        return sum + w * (0.65 + 0.35 * hullScale);
+      }, 0);
       const waveEnergy = this.physics.getWaveEnergy(c.clawX);
       const twinFactor = (this.upgrades.twin_hooks || 0) > 0 && c.hookedShips.length === 1 ? 0.85 : 1.0;
       const diffTension = this.getDiff().tensionMult;
       const shipInWater = Boolean(c.shipInWater);
       const dragSpeed = Math.abs(c.tipVx || 0) + Math.abs(c.clawVx) * 0.65;
+      const upLiftSpeed = Math.max(c.tipUpSpeed || 0, Math.max(0, -(c.clawVy || 0)));
+      const tipAccel = c.tipAccel || 0;
 
       if (this.pulling) {
         // 长按收绳：快速把船拉离水面，同时拉升张力；在金色甜区持续长按自动蓄满【过载重甩】！
-        const hoist = (this.getHoistSpeed() * (shipInWater ? 1.18 : 1.0)) / Math.max(0.75, Math.sqrt(totalWeight));
+        const hoist = (this.getHoistSpeed() * (shipInWater ? 1.18 : 1.0)) / Math.max(0.75, Math.sqrt(sizeFactor));
         c.chainLen = Math.max(AC.CONFIG.CHAIN_MIN_LEN, c.chainLen - hoist * dt);
         c.gearAngle -= 4.2 * dt;
 
         if (this.eurekaTimer <= 0) {
-          const tensionGain = (20 + totalWeight * 25) * waveEnergy * twinFactor * diffTension;
+          const tensionGain = (18 + sizeFactor * 25) * waveEnergy * twinFactor * diffTension;
           this.tension = Math.min(maxT, this.tension + tensionGain * dt);
           if (this.tension / maxT > 0.65) AC.sound.playCreak(this.tension / maxT);
         }
@@ -1541,11 +1564,11 @@ class Game {
         }
       } else {
         this.sweetHoldTimer = 0;
-        // 不按左键时：悬空吊着船仍有重力基底张力（绝不归零），且绳索会更快下滑
+        // 不按左键时：悬空吊着船仍有按船体大小/重量计算的重力基底张力（绝不归零），且绳索会逐渐下滑
         const baseFloor = shipInWater
-          ? Math.min(maxT * 0.16, totalWeight * 7 * diffTension)
-          : Math.min(maxT * 0.42, (12 + totalWeight * 16) * diffTension);
-        const decay = 38 - Math.min(16, totalWeight * 7);
+          ? Math.min(maxT * 0.18, sizeFactor * 7 * diffTension)
+          : Math.min(maxT * 0.46, (10 + sizeFactor * 17) * diffTension);
+        const decay = 36 - Math.min(16, sizeFactor * 6.5);
         if (this.tension > baseFloor) {
           this.tension = Math.max(baseFloor, this.tension - decay * dt);
         } else if (this.eurekaTimer <= 0) {
@@ -1556,16 +1579,32 @@ class Game {
         c.chainLen = Math.min(AC.CONFIG.CHAIN_MAX_LEN, c.chainLen + totalWeight * slipSpeed * slipResist * dt);
       }
 
-      // 物理张力惩罚：船还在水里硬拖会因水阻飙张力并溅水花；半空高速猛甩也会产生离心张力
+      // 物理动力学张力（F = m*(g + a) + 水阻 + 离心）：
+      // 1) 焦点往上拉提船同样产生张力（拉出水面时更有吸力加成）
+      // 2) 拉得越快、加速度越大、船体越大越重，张力飙升越剧烈！
       if (this.eurekaTimer <= 0) {
+        if (upLiftSpeed > 22) {
+          const waterSuction = shipInWater ? 1.45 : 1.0;
+          const liftStrain = (upLiftSpeed - 22) * 0.15 * sizeFactor * waterSuction * waveEnergy * twinFactor * diffTension;
+          this.tension = Math.min(maxT, this.tension + liftStrain * dt);
+          if (shipInWater && Math.random() < dt * 7) {
+            this.spawnWaterSplash(c.clawX, this.physics.getWaveHeight(c.clawX), 2);
+          }
+        }
+
+        if (tipAccel > 360) {
+          const accelStrain = Math.min(110, (tipAccel - 360) * 0.028 * sizeFactor * twinFactor * diffTension);
+          this.tension = Math.min(maxT, this.tension + accelStrain * dt);
+        }
+
         if (shipInWater && dragSpeed > 65) {
-          const waterDragStrain = (dragSpeed - 65) * 0.09 * totalWeight * diffTension;
+          const waterDragStrain = (dragSpeed - 65) * 0.09 * sizeFactor * diffTension;
           this.tension = Math.min(maxT, this.tension + waterDragStrain * dt);
           if (Math.random() < dt * 8) {
             this.spawnWaterSplash(c.clawX, this.physics.getWaveHeight(c.clawX), 2);
           }
         } else if (!shipInWater && Math.abs(c.clawVx) > 165) {
-          const swingStrain = (Math.abs(c.clawVx) - 165) * 0.03 * totalWeight * diffTension;
+          const swingStrain = (Math.abs(c.clawVx) - 165) * 0.032 * sizeFactor * diffTension;
           this.tension = Math.min(maxT, this.tension + swingStrain * dt);
         }
 
