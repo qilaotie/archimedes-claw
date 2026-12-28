@@ -110,6 +110,13 @@ class GameUI {
     document.getElementById('btn-restart').addEventListener('click', () => game.startNewGame());
     document.getElementById('btn-resume').addEventListener('click', () => game.togglePause());
     document.getElementById('btn-pause').addEventListener('click', () => game.togglePause());
+    const btnMobCitadel = document.getElementById('btn-mob-citadel');
+    if (btnMobCitadel) {
+      btnMobCitadel.addEventListener('click', () => {
+        AC.sound.unlock();
+        if (game.mode === 'playing') game.openCitadel();
+      });
+    }
     const btnPauseRestart = document.getElementById('btn-pause-restart');
     if (btnPauseRestart) btnPauseRestart.addEventListener('click', () => game.startNewGame());
     document.querySelectorAll('.btn-to-menu').forEach((btn) => {
