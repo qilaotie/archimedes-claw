@@ -691,7 +691,7 @@ body.skin-medieval .cta-btn {
   border-color: #fff2b3;
 }
 
-/* 📐 达芬奇羊皮纸手稿 UI 皮肤（温润羊皮纸 + 复古棕墨线） */
+/* 📐 达芬奇羊皮纸手稿 UI 皮肤（高对比温润羊皮纸 + 深棕墨水线） */
 body.skin-codex .hud-group,
 body.skin-codex #hud-bottom,
 body.skin-codex .panel,
@@ -699,19 +699,23 @@ body.skin-codex .upgrade-card,
 body.skin-codex .citadel-shell,
 body.skin-codex .citadel-topbar,
 body.skin-codex .citadel-inspector {
-  background: linear-gradient(180deg, rgba(242, 229, 202, 0.95), rgba(226, 207, 172, 0.97));
+  background: linear-gradient(180deg, rgba(244, 232, 206, 0.96), rgba(228, 210, 176, 0.98));
   border-color: #6b4928;
-  color: #362210;
+  color: #2b1a0c;
 }
 
+body.skin-codex .panel h2,
 body.skin-codex .res-pill,
 body.skin-codex .game-title,
 body.skin-codex #wave-label,
 body.skin-codex .citadel-title,
 body.skin-codex .insp-name-row,
 body.skin-codex .card-name,
-body.skin-codex .skill-name {
-  color: #3b2310;
+body.skin-codex .skill-name,
+body.skin-codex .skin-label,
+body.skin-codex .workshop-res,
+body.skin-codex .stats-grid strong {
+  color: #2b1a0c !important;
   text-shadow: none;
 }
 
@@ -719,16 +723,44 @@ body.skin-codex .res-pill small,
 body.skin-codex .skill-sub,
 body.skin-codex .insp-desc,
 body.skin-codex .card-desc,
+body.skin-codex .card-cat,
 body.skin-codex .game-subtitle,
-body.skin-codex .controls-grid {
-  color: #5c3e22;
+body.skin-codex .citadel-title small,
+body.skin-codex .gb-empty,
+body.skin-codex #guestbook-lock-tip,
+body.skin-codex .stats-grid span {
+  color: #54371d !important;
+}
+
+body.skin-codex .controls-grid,
+body.skin-codex .gb-form,
+body.skin-codex .gb-item,
+body.skin-codex .stats-grid div,
+body.skin-codex .wave-selector {
+  background: rgba(110, 76, 40, 0.11);
+  border-color: rgba(107, 73, 40, 0.45);
+  color: #362210;
+}
+
+body.skin-codex .controls-grid strong,
+body.skin-codex .gb-meta {
+  color: #8f2d14 !important;
+}
+
+body.skin-codex .gb-body { color: #2b1a0c; }
+body.skin-codex .gb-meta span { color: #6b4928; }
+body.skin-codex .gb-inputs input {
+  background: #faf3e4;
+  border-color: #7c5630;
+  color: #2b1a0c;
 }
 
 body.skin-codex .skill-btn,
-body.skin-codex .secondary-btn {
-  background: linear-gradient(180deg, #efe0c1, #dcc398);
+body.skin-codex .secondary-btn,
+body.skin-codex .salvage-btn {
+  background: linear-gradient(180deg, #f2e4c7, #dec79e);
   border-color: #704d2a;
-  color: #362210;
+  color: #2b1a0c;
 }
 
 body.skin-codex .cta-btn {
