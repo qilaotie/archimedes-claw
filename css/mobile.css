@@ -166,14 +166,14 @@ html, body {
   box-shadow: 0 0 10px rgba(255, 212, 59, 0.8);
 }
 
-/* 左下角：技能 / 炮塔建造小按钮群 */
+/* 左下角：技能 / 炮塔建造小按钮群（2×4 紧凑排布） */
 #mob-skills {
   position: fixed;
   left: max(10px, env(safe-area-inset-left));
   bottom: max(10px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
   z-index: 12;
 }
 
@@ -182,8 +182,8 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 68px;
-  height: 52px;
+  width: 62px;
+  height: 48px;
   background: rgba(48, 32, 18, 0.86);
   border: 1.5px solid #c69a4b;
   border-radius: 10px;
