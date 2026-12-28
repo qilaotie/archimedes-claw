@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=20261228j" />
+  <link rel="stylesheet" href="css/style.css?v=20261228k" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -78,6 +78,16 @@
       <span class="skill-sub" id="spring-sub">未安装</span>
     </button>
 
+    <button id="btn-oil" class="skill-btn" title="往海面倾倒并点燃希腊火油 (G)">
+      <span class="skill-name">🛢️ 火油 (G)</span>
+      <span class="skill-sub" id="oil-sub">25木18灵</span>
+    </button>
+
+    <button id="btn-rain" class="skill-btn" title="城墙齐射漫天火矢箭雨 (V)">
+      <span class="skill-name">🌧️ 箭雨 (V)</span>
+      <span class="skill-sub" id="rain-sub">30木22铁</span>
+    </button>
+
     <button id="btn-release" class="skill-btn release-btn" title="右键轻点 / S / Shift">
       <span class="skill-name">收回铁爪</span>
       <span class="skill-sub">右键 / S</span>
@@ -93,7 +103,7 @@
         <div><strong>鼠标 / A D</strong>：瞄准海面战舰、云梯、<strong>纵火爆破船</strong>与漂浮战利品</div>
         <div><strong>左键 / 空格</strong>：抛爪；勾住后<strong>金色甜区连按2次</strong>蓄出【过载重甩】</div>
         <div><strong>右键轻点 / S / Shift</strong>：甩出触发<strong>多米诺保龄连锁</strong>，或高空松爪砸碎</div>
-        <div><strong>1 / 2 · E / Q / F / R</strong>：床弩/投石机 · 铜镜 · 弹簧 · 尤里卡 · 修墙</div>
+        <div><strong>1/2 · E/Q/G/V/F/R</strong>：炮塔 · 铜镜 · 弹簧 · <strong>火油/箭雨</strong> · 尤里卡 · 修墙</div>
       </div>
       <div class="diff-selector">
         <button class="diff-btn" data-diff="easy">简单模式<span>（原版轻松节奏）</span></button>
@@ -225,14 +235,14 @@
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228j"></script>
-  <script src="js/audio.js?v=20261228j"></script>
-  <script src="js/physics.js?v=20261228j"></script>
-  <script src="js/renderer.js?v=20261228j"></script>
-  <script src="js/citadel.js?v=20261228j"></script>
-  <script src="js/guestbook.js?v=20261228j"></script>
-  <script src="js/ui.js?v=20261228j"></script>
-  <script src="js/game.js?v=20261228j"></script>
+  <script src="js/config.js?v=20261228k"></script>
+  <script src="js/audio.js?v=20261228k"></script>
+  <script src="js/physics.js?v=20261228k"></script>
+  <script src="js/renderer.js?v=20261228k"></script>
+  <script src="js/citadel.js?v=20261228k"></script>
+  <script src="js/guestbook.js?v=20261228k"></script>
+  <script src="js/ui.js?v=20261228k"></script>
+  <script src="js/game.js?v=20261228k"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
