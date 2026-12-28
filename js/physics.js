@@ -114,11 +114,15 @@ class PhysicsWorld {
       crane.clawVx += Math.sin(this.time * 1.4) * 18 * dt;
     }
 
-    // 阻尼（抓着船在水中时阻力大）
-    const inWater = crane.clawY >= this.getWaveHeight(crane.clawX) - 6;
-    const drag = inWater ? 0.91 : 0.985;
-    crane.clawVx *= Math.pow(drag, dt * 60);
-    crane.clawVy *= Math.pow(drag, dt * 60);
+    // 阻尼（船体仍在水中时横向水阻极大，必须长按左键吊离水面才能顺畅甩击！）
+    const waveY = this.getWaveHeight(crane.clawX);
+    const shipInWater = hasCargo && crane.hookedShips.some((s) => (crane.clawY + (s.height || 34) * 0.55) >= waveY - 12);
+    const inWater = crane.clawY >= waveY - 6 || shipInWater;
+    crane.shipInWater = shipInWater;
+    const dragX = shipInWater ? 0.78 : (inWater ? 0.90 : 0.986);
+    const dragY = inWater ? 0.90 : 0.986;
+    crane.clawVx *= Math.pow(dragX, dt * 60);
+    crane.clawVy *= Math.pow(dragY, dt * 60);
 
     crane.clawX += crane.clawVx * dt;
     crane.clawY += crane.clawVy * dt;
@@ -142,14 +146,17 @@ class PhysicsWorld {
         crane.clawVy -= radialVel * ny;
       }
 
-      // 稍微把吊臂尖端的横向动量传给铁爪
-      crane.clawVx += (tip.x - crane.prevTipX) * (hasCargo ? 0.65 : 0.25) / Math.max(0.016, dt) * dt * 0.45;
+      // 稍微把吊臂尖端的横向动量传给铁爪（水中阻力大，吊离水面后甩击动量完全释放）
+      const tipTransfer = hasCargo ? (shipInWater ? 0.22 : 0.72) : 0.25;
+      crane.clawVx += (tip.x - crane.prevTipX) * tipTransfer / Math.max(0.016, dt) * dt * 0.45;
     }
 
     // 如果吊臂水平猛甩，给摆动铁爪额外切向惯性
     const tipVx = (tip.x - crane.prevTipX) / Math.max(0.016, dt);
+    crane.tipVx = tipVx;
     if (hasCargo && Math.abs(tipVx) > 25) {
-      crane.clawVx += tipVx * 0.012 / Math.sqrt(totalMass);
+      const whipFactor = shipInWater ? 0.003 : 0.015;
+      crane.clawVx += tipVx * whipFactor / Math.sqrt(totalMass);
     }
 
     // 防止穿入城墙或海底（双海模式下允许吊臂跨过中央城墙左右甩动！）
@@ -358,19 +365,22 @@ class PhysicsWorld {
           const rvy = b.vy - a.vy;
           const relSpeed = Math.hypot(rvx, rvy);
 
-          // 防止普通航行贴船反复触发高伤
+          // 防止普通航行贴船反复触发高伤；若勾住的船仍浸在水中（未长按吊起），不可白嫖保龄球高伤，一律按水面顶撞飙张力处理
           const eitherKinetic = a.thrown || b.thrown || a.hooked || b.hooked;
           const isHookedBlock = (a.hooked !== b.hooked) && !a.thrown && !b.thrown;
+          const hookedShipRef = a.hooked ? a : (b.hooked ? b : null);
+          const hookedInWater = Boolean(hookedShipRef && !hookedShipRef.wasAirborne);
           if (eitherKinetic && (relSpeed > 135 || (isHookedBlock && relSpeed > 18))) {
             const pairKey = a.id < b.id ? `${a.id}_${b.id}` : `${b.id}_${a.id}`;
             if (!a.hitCooldowns) a.hitCooldowns = {};
             const now = this.time;
-            const cd = isHookedBlock && relSpeed <= 135 ? 0.55 : 0.28;
+            const treatAsRam = isHookedBlock && (hookedInWater || relSpeed <= 155);
+            const cd = treatAsRam ? 0.50 : 0.28;
             if (!a.hitCooldowns[pairKey] || now - a.hitCooldowns[pairKey] > cd) {
               a.hitCooldowns[pairKey] = now;
 
-              if (isHookedBlock && relSpeed <= 135) {
-                // 迎面驶来的罗马战舰用青铜撞角顶上被吊着的“肉盾船”
+              if (treatAsRam) {
+                // 水面拖船撞击或迎面撞角顶击被吊着的船：不给白嫖保龄高伤，反而飙张力并损伤被吊船
                 if (onCollision) {
                   onCollision(a, b, relSpeed, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, true);
                 }
