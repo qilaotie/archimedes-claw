@@ -13,6 +13,10 @@ class CitadelView {
     this.rafId = null;
     this.sparks = [];
 
+    this.scale = 1;
+    this.offsetX = 0;
+    this.offsetY = 0;
+
     // 5 座叙拉古标志性建筑在 1000x560 主城画布中的坐标与点击热区
     this.buildings = [
       { id: 'academy',  x: 500, y: 185, r: 88, labelY: -86 }, // 卫城山顶：阿基米德学院
@@ -25,11 +29,27 @@ class CitadelView {
     this._bindEvents();
   }
 
+  _syncSize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(rect.width || 1000));
+    const h = Math.max(160, Math.floor(rect.height || 560));
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
+    // 等比例缩放，彻底防止手机超宽横屏把建筑和文字压扁！
+    this.scale = Math.min(w / 1000, h / 560);
+    this.offsetX = (w - 1000 * this.scale) * 0.5;
+    this.offsetY = (h - 560 * this.scale) * 0.5;
+  }
+
   _toLocal(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
+    const cx = clientX - rect.left;
+    const cy = clientY - rect.top;
     return {
-      x: ((clientX - rect.left) / Math.max(1, rect.width)) * 1000,
-      y: ((clientY - rect.top) / Math.max(1, rect.height)) * 560,
+      x: (cx - this.offsetX) / Math.max(0.01, this.scale),
+      y: (cy - this.offsetY) / Math.max(0.01, this.scale),
     };
   }
 
@@ -90,8 +110,7 @@ class CitadelView {
   open(onSelect) {
     this.onSelect = onSelect;
     this.active = true;
-    this.canvas.width = 1000;
-    this.canvas.height = 560;
+    this._syncSize();
     if (this.onSelect) this.onSelect(this.selectedId);
 
     let last = performance.now();
@@ -127,17 +146,20 @@ class CitadelView {
   }
 
   render() {
+    this._syncSize();
     const ctx = this.ctx;
     const t = this.time;
     const skin = (this.game && this.game.getSkin && this.game.getSkin()) || 'classic';
     const pot = skin === 'pottery';
     const med = skin === 'medieval';
     const cod = skin === 'codex';
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    // 1. 天空背景（同步 4 套画风皮肤）
-    const sky = ctx.createLinearGradient(0, 0, 0, 410);
+    // 1. 铺满整个画布的天空背景（超宽屏左右无黑边！）
+    const sky = ctx.createLinearGradient(0, 0, 0, ch * 0.78);
     if (pot) {
       sky.addColorStop(0, '#b5552b');
       sky.addColorStop(0.55, '#cf6e3c');
@@ -154,7 +176,30 @@ class CitadelView {
       sky.addColorStop(1, '#f4dec0');
     }
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 1000, 560);
+    ctx.fillRect(0, 0, cw, ch);
+
+    // 底部满宽海面延伸（超宽屏左右海面自然无缝衔接）
+    const seaTopScreen = this.offsetY + 438 * this.scale;
+    const seaBg = ctx.createLinearGradient(0, seaTopScreen, 0, ch);
+    if (pot) {
+      seaBg.addColorStop(0, '#1e1613');
+      seaBg.addColorStop(1, '#100c0a');
+    } else if (med) {
+      seaBg.addColorStop(0, '#244a92');
+      seaBg.addColorStop(1, '#10234d');
+    } else if (cod) {
+      seaBg.addColorStop(0, '#9db1b5');
+      seaBg.addColorStop(1, '#5d747c');
+    } else {
+      seaBg.addColorStop(0, '#2c7696');
+      seaBg.addColorStop(1, '#123d56');
+    }
+    ctx.fillStyle = seaBg;
+    ctx.fillRect(0, seaTopScreen, cw, ch - seaTopScreen);
+
+    // 进入等比例居中主城坐标系 (1000x560)
+    ctx.save();
+    ctx.setTransform(this.scale, 0, 0, this.scale, this.offsetX, this.offsetY);
 
     // 太阳与飞鸟
     if (pot) {
@@ -282,6 +327,8 @@ class CitadelView {
       ctx.fill();
       ctx.restore();
     }
+
+    ctx.restore();
   }
 
   _drawCypress(ctx, x, y, s, pot) {
