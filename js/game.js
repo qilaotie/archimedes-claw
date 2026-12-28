@@ -167,11 +167,19 @@ class Game {
   }
 
   setSkin(skinId) {
-    this.skin = skinId === 'pottery' ? 'pottery' : 'classic';
+    const valid = ['classic', 'pottery', 'medieval', 'codex'];
+    this.skin = valid.includes(skinId) ? skinId : 'classic';
     if (typeof document !== 'undefined' && document.body) {
-      document.body.classList.toggle('skin-pottery', this.skin === 'pottery');
+      document.body.classList.remove('skin-pottery', 'skin-medieval', 'skin-codex');
+      if (this.skin !== 'classic') {
+        document.body.classList.add(`skin-${this.skin}`);
+      }
     }
     try { localStorage.setItem('ac_skin', this.skin); } catch (_) {}
+  }
+
+  getSkin() {
+    return this.skin || 'classic';
   }
 
   isPottery() {
