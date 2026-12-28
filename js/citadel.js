@@ -533,16 +533,16 @@ class CitadelView {
       ctx.restore();
     }
 
-    // 建筑顶部铭牌（清晰显示名称与等级）
+    // 建筑顶部铭牌（加大字号，手机横屏也清晰易读！）
     const tagText = `${def ? def.name : b.id}  Lv.${lv}/${def ? def.maxLevel : 5}`;
-    ctx.font = 'bold 13px "Noto Serif SC", sans-serif';
-    const tw = Math.max(106, ctx.measureText(tagText).width + 20);
-    const ty = b.labelY;
-    ctx.fillStyle = isSel ? (pot ? '#d97c46' : '#e6b84c') : 'rgba(20, 14, 9, 0.86)';
+    ctx.font = 'bold 17px "Noto Serif SC", sans-serif';
+    const tw = Math.max(132, ctx.measureText(tagText).width + 24);
+    const ty = b.labelY - 4;
+    ctx.fillStyle = isSel ? (pot ? '#d97c46' : '#e6b84c') : 'rgba(20, 14, 9, 0.90)';
     ctx.strokeStyle = isSel ? '#fff6d6' : (pot ? '#d97c46' : '#c69a4b');
-    ctx.lineWidth = 1.6;
-    ctx.fillRect(-tw * 0.5, ty - 12, tw, 24);
-    ctx.strokeRect(-tw * 0.5, ty - 12, tw, 24);
+    ctx.lineWidth = 2;
+    ctx.fillRect(-tw * 0.5, ty - 15, tw, 30);
+    ctx.strokeRect(-tw * 0.5, ty - 15, tw, 30);
     ctx.fillStyle = isSel ? '#1b1108' : '#ffe8ad';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
