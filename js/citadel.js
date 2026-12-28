@@ -31,13 +31,19 @@ class CitadelView {
 
   _syncSize() {
     const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(320, Math.floor(rect.width || 1000));
-    const h = Math.max(160, Math.floor(rect.height || 560));
+    const cssW = Math.max(320, Math.floor(rect.width || 1000));
+    const cssH = Math.max(160, Math.floor(rect.height || 560));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(cssW * dpr);
+    const h = Math.floor(cssH * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    // 等比例缩放，彻底防止手机超宽横屏把建筑和文字压扁！
+    this.dpr = dpr;
+    this.cssW = cssW;
+    this.cssH = cssH;
+    // 等比例缩放，彻底防止手机超宽横屏把建筑压扁
     this.scale = Math.min(w / 1000, h / 560);
     this.offsetX = (w - 1000 * this.scale) * 0.5;
     this.offsetY = (h - 560 * this.scale) * 0.5;
@@ -45,8 +51,9 @@ class CitadelView {
 
   _toLocal(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    const cx = clientX - rect.left;
-    const cy = clientY - rect.top;
+    const dpr = this.dpr || 1;
+    const cx = (clientX - rect.left) * dpr;
+    const cy = (clientY - rect.top) * dpr;
     return {
       x: (cx - this.offsetX) / Math.max(0.01, this.scale),
       y: (cy - this.offsetY) / Math.max(0.01, this.scale),
@@ -329,6 +336,34 @@ class CitadelView {
     }
 
     ctx.restore();
+
+    // 7. 屏幕真实像素空间绘制建筑铭牌（不被小屏缩放压成 6px，高清 Retina 清晰可读！）
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const dpr = this.dpr || 1;
+    const fontPx = Math.round(12 * dpr);
+    ctx.font = `bold ${fontPx}px "Noto Serif SC", "PingFang SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const b of this.buildings) {
+      const def = AC.CONFIG.CITY_MODULES.find((m) => m.id === b.id);
+      const lv = this.game.getCityLv(b.id);
+      const isSel = this.selectedId === b.id;
+      const sx = this.offsetX + b.x * this.scale;
+      const sy = Math.max(16 * dpr, this.offsetY + (b.y + b.labelY) * this.scale);
+      const tagText = `${def ? def.name : b.id} Lv.${lv}`;
+      const padX = 9 * dpr;
+      const tw = ctx.measureText(tagText).width + padX * 2;
+      const th = 22 * dpr;
+      ctx.fillStyle = isSel ? (pot ? '#d97c46' : '#e6b84c') : 'rgba(20, 14, 9, 0.90)';
+      ctx.strokeStyle = isSel ? '#fff6d6' : (pot ? '#d97c46' : '#c69a4b');
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.fillRect(sx - tw * 0.5, sy - th * 0.5, tw, th);
+      ctx.strokeRect(sx - tw * 0.5, sy - th * 0.5, tw, th);
+      ctx.fillStyle = isSel ? '#1b1108' : '#ffe8ad';
+      ctx.fillText(tagText, sx, sy + 0.5 * dpr);
+    }
+    ctx.restore();
   }
 
   _drawCypress(ctx, x, y, s, pot) {
@@ -532,21 +567,6 @@ class CitadelView {
       ctx.stroke();
       ctx.restore();
     }
-
-    // 建筑顶部铭牌（加大字号，手机横屏也清晰易读！）
-    const tagText = `${def ? def.name : b.id}  Lv.${lv}/${def ? def.maxLevel : 5}`;
-    ctx.font = 'bold 17px "Noto Serif SC", sans-serif';
-    const tw = Math.max(132, ctx.measureText(tagText).width + 24);
-    const ty = b.labelY - 4;
-    ctx.fillStyle = isSel ? (pot ? '#d97c46' : '#e6b84c') : 'rgba(20, 14, 9, 0.90)';
-    ctx.strokeStyle = isSel ? '#fff6d6' : (pot ? '#d97c46' : '#c69a4b');
-    ctx.lineWidth = 2;
-    ctx.fillRect(-tw * 0.5, ty - 15, tw, 30);
-    ctx.strokeRect(-tw * 0.5, ty - 15, tw, 30);
-    ctx.fillStyle = isSel ? '#1b1108' : '#ffe8ad';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tagText, 0, ty + 1);
 
     ctx.restore();
   }
