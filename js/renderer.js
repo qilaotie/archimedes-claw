@@ -67,9 +67,12 @@ class GameRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    const pot = Boolean(game.isPottery && game.isPottery());
-    this.pottery = pot;
-    ctx.fillStyle = pot ? '#181310' : '#14334a';
+    const skin = (game.getSkin && game.getSkin()) || 'classic';
+    this.skin = skin;
+    this.pottery = skin === 'pottery';
+    this.medieval = skin === 'medieval';
+    this.codex = skin === 'codex';
+    ctx.fillStyle = this.pottery ? '#181310' : this.medieval ? '#f2e5c6' : this.codex ? '#eadbc0' : '#14334a';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
     // 屏幕震动
@@ -156,8 +159,10 @@ class GameRenderer {
     safeDraw(() => this._drawVignette(ctx, game));
 
     // 古希腊黑绘陶瓶皮肤专属：上下黑陶回纹 / 棋盘 / 莲瓣装饰边带
-    if (pot) {
+    if (this.pottery) {
       safeDraw(() => this._drawPotteryFrame(ctx));
+    } else if (this.codex) {
+      safeDraw(() => this._drawCodexOverlay(ctx));
     }
 
     // 闪屏反馈（爆炸 / 尤里卡 / 过载）
@@ -223,6 +228,56 @@ class GameRenderer {
       return;
     }
 
+    if (this.medieval || this.codex) {
+      // 中世纪泥金手抄本 / 达芬奇羊皮纸手稿：温润古羊皮纸天空底色
+      const grad = ctx.createLinearGradient(0, 0, 0, AC.CONFIG.SEA_BASE_Y);
+      if (this.medieval) {
+        grad.addColorStop(0, '#f5ead0');
+        grad.addColorStop(0.6, '#efe0be');
+        grad.addColorStop(1, '#e5d1a6');
+      } else {
+        grad.addColorStop(0, '#efe1c4');
+        grad.addColorStop(0.6, '#e7d5b2');
+        grad.addColorStop(1, '#dcc49b');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, AC.CONFIG.WORLD_W, AC.CONFIG.SEA_BASE_Y + 40);
+
+      // 羊皮纸手稿专属：淡褐几何圆规辅助弧线与阿基米德希腊力学公式标注
+      if (this.codex) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(110, 76, 44, 0.22)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(192, 232, 340, -0.9, 0.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(192, 232, 430, -0.7, 0.35); ctx.stroke();
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(192, 232); ctx.lineTo(660, 232); ctx.stroke();
+        ctx.setLineDash([]);
+        // 右上角滑轮/杠杆力学草图标注
+        ctx.fillStyle = 'rgba(92, 60, 32, 0.42)';
+        ctx.font = 'italic 15px Georgia, serif';
+        ctx.fillText('F · l₁ = W · l₂   (ὁ γερανὸς τοῦ Ἀρχιμήδους)', 760, 96);
+        ctx.font = 'italic 13px Georgia, serif';
+        ctx.fillText('τροχαλία · θ · ὄνυξ', 855, 118);
+        ctx.restore();
+      }
+
+      // 棕色墨水手绘海鸥
+      ctx.strokeStyle = this.codex ? 'rgba(92, 58, 30, 0.65)' : 'rgba(110, 68, 34, 0.72)';
+      ctx.lineWidth = 2;
+      for (const b of this.birds) {
+        const bx = (b.x + t * 22) % (AC.CONFIG.WORLD_W + 120) - 60;
+        const by = b.y + Math.sin(t * 2.5 + b.p) * 6;
+        const wing = Math.sin(t * 7 + b.p) * 5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 9, by + wing);
+        ctx.quadraticCurveTo(bx - 4, by - 5, bx, by);
+        ctx.quadraticCurveTo(bx + 4, by - 5, bx + 9, by + wing);
+        ctx.stroke();
+      }
+      return;
+    }
+
     const grad = ctx.createLinearGradient(0, 0, 0, AC.CONFIG.SEA_BASE_Y);
     grad.addColorStop(0, '#c77f45');
     grad.addColorStop(0.28, '#e8b674');
@@ -278,7 +333,13 @@ class GameRenderer {
 
   _drawDistantCoast(ctx, t) {
     // 远山海岸线
-    ctx.fillStyle = this.pottery ? 'rgba(26, 18, 14, 0.42)' : 'rgba(138, 122, 102, 0.42)';
+    ctx.fillStyle = this.pottery
+      ? 'rgba(26, 18, 14, 0.42)'
+      : this.medieval
+        ? '#8ea67c'
+        : this.codex
+          ? 'rgba(148, 116, 78, 0.25)'
+          : 'rgba(138, 122, 102, 0.42)';
     ctx.beginPath();
     ctx.moveTo(0, 490);
     ctx.lineTo(180, 380);
@@ -292,6 +353,15 @@ class GameRenderer {
     ctx.lineTo(0, 560);
     ctx.closePath();
     ctx.fill();
+    if (this.medieval) {
+      ctx.strokeStyle = '#c89b3c';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    } else if (this.codex) {
+      ctx.strokeStyle = 'rgba(92, 62, 34, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
 
     // 远景希腊神庙剪影（山岬上）
     ctx.save();
@@ -330,6 +400,14 @@ class GameRenderer {
       grad.addColorStop(0, '#2a1d17');
       grad.addColorStop(0.4, '#1b1411');
       grad.addColorStop(1, '#110d0b');
+    } else if (this.medieval) {
+      grad.addColorStop(0, '#244a92');
+      grad.addColorStop(0.45, '#193570');
+      grad.addColorStop(1, '#10234d');
+    } else if (this.codex) {
+      grad.addColorStop(0, '#9db1b5');
+      grad.addColorStop(0.45, '#7c949c');
+      grad.addColorStop(1, '#5d747c');
     } else {
       grad.addColorStop(0, '#2c6f8c');
       grad.addColorStop(0.35, '#1d5471');
@@ -354,6 +432,14 @@ class GameRenderer {
       grad.addColorStop(0, 'rgba(26, 20, 16, 0.86)');
       grad.addColorStop(0.35, 'rgba(18, 14, 12, 0.94)');
       grad.addColorStop(1, 'rgba(12, 9, 8, 0.98)');
+    } else if (this.medieval) {
+      grad.addColorStop(0, 'rgba(34, 70, 142, 0.86)');
+      grad.addColorStop(0.35, 'rgba(22, 48, 102, 0.92)');
+      grad.addColorStop(1, 'rgba(14, 30, 68, 0.98)');
+    } else if (this.codex) {
+      grad.addColorStop(0, 'rgba(148, 168, 174, 0.78)');
+      grad.addColorStop(0.4, 'rgba(116, 138, 146, 0.86)');
+      grad.addColorStop(1, 'rgba(86, 108, 116, 0.94)');
     } else {
       grad.addColorStop(0, 'rgba(44, 126, 152, 0.78)');
       grad.addColorStop(0.28, 'rgba(22, 82, 110, 0.88)');
@@ -369,8 +455,12 @@ class GameRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // 浪尖手绘浪花线（黑绘陶瓶模式下为赤陶刻线！）
-    ctx.strokeStyle = this.pottery ? 'rgba(232, 154, 96, 0.88)' : 'rgba(241, 248, 250, 0.72)';
+    // 浪尖手绘浪花线（黑绘为赤陶线，泥金为亮白卷浪，手稿为棕墨线）
+    ctx.strokeStyle = this.pottery
+      ? 'rgba(232, 154, 96, 0.88)'
+      : this.codex
+        ? 'rgba(72, 48, 28, 0.65)'
+        : 'rgba(241, 248, 250, 0.82)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let x = 0; x <= AC.CONFIG.WORLD_W; x += 14) {
@@ -407,6 +497,14 @@ class GameRenderer {
       wallGrad.addColorStop(0, '#201a16');
       wallGrad.addColorStop(0.5, '#171210');
       wallGrad.addColorStop(1, '#100d0b');
+    } else if (this.medieval) {
+      wallGrad.addColorStop(0, '#e5cba0');
+      wallGrad.addColorStop(0.5, '#d1b07d');
+      wallGrad.addColorStop(1, '#a98552');
+    } else if (this.codex) {
+      wallGrad.addColorStop(0, '#e3d0ad');
+      wallGrad.addColorStop(0.5, '#d3bc93');
+      wallGrad.addColorStop(1, '#b89f76');
     } else {
       wallGrad.addColorStop(0, '#c8b08a');
       wallGrad.addColorStop(0.45, '#a88f69');
@@ -1757,6 +1855,17 @@ class GameRenderer {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  _drawCodexOverlay(ctx) {
+    // 达芬奇羊皮纸手稿皮肤专属：复古细双线手稿边框与四角定位星
+    const W = AC.CONFIG.WORLD_W;
+    const H = AC.CONFIG.WORLD_H;
+    ctx.strokeStyle = 'rgba(92, 60, 32, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(8, 8, W - 16, H - 16);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
   }
 
   _drawPotteryFrame(ctx) {
