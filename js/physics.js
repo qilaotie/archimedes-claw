@@ -360,12 +360,22 @@ class PhysicsWorld {
 
           // 防止普通航行贴船反复触发高伤
           const eitherKinetic = a.thrown || b.thrown || a.hooked || b.hooked;
-          if (eitherKinetic && relSpeed > 135) {
+          const isHookedBlock = (a.hooked !== b.hooked) && !a.thrown && !b.thrown;
+          if (eitherKinetic && (relSpeed > 135 || (isHookedBlock && relSpeed > 18))) {
             const pairKey = a.id < b.id ? `${a.id}_${b.id}` : `${b.id}_${a.id}`;
             if (!a.hitCooldowns) a.hitCooldowns = {};
             const now = this.time;
-            if (!a.hitCooldowns[pairKey] || now - a.hitCooldowns[pairKey] > 0.28) {
+            const cd = isHookedBlock && relSpeed <= 135 ? 0.55 : 0.28;
+            if (!a.hitCooldowns[pairKey] || now - a.hitCooldowns[pairKey] > cd) {
               a.hitCooldowns[pairKey] = now;
+
+              if (isHookedBlock && relSpeed <= 135) {
+                // 迎面驶来的罗马战舰用青铜撞角顶上被吊着的“肉盾船”
+                if (onCollision) {
+                  onCollision(a, b, relSpeed, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, true);
+                }
+                continue;
+              }
 
               const impulse = Math.min(980, relSpeed * Math.min(wa, wb) * (a.overcharged || b.overcharged ? 1.55 : 1.2));
               // 多米诺保龄球：高速或过载的抛射船穿透感更强，只损失少量速度
@@ -385,7 +395,7 @@ class PhysicsWorld {
               }
 
               if (onCollision) {
-                onCollision(a, b, relSpeed, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+                onCollision(a, b, relSpeed, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, false);
               }
             }
           } else if (!eitherKinetic) {
