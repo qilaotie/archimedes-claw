@@ -817,7 +817,7 @@ body.skin-medieval .citadel-inspector {
   border-color: #e3b94f;
 }
 
-/* 📐 达芬奇羊皮纸手稿 移动端皮肤 */
+/* 📐 达芬奇羊皮纸手稿 移动端高对比皮肤 */
 body.skin-codex .hud-group,
 body.skin-codex .panel,
 body.skin-codex .skill-btn,
@@ -825,22 +825,40 @@ body.skin-codex .upgrade-card,
 body.skin-codex .citadel-shell,
 body.skin-codex .citadel-topbar,
 body.skin-codex .citadel-inspector {
-  background: rgba(236, 220, 188, 0.96);
+  background: rgba(242, 229, 202, 0.97);
   border-color: #6b4928;
-  color: #362210;
+  color: #2b1a0c;
 }
 
+body.skin-codex .panel h2,
 body.skin-codex .res-pill,
 body.skin-codex .skill-name,
 body.skin-codex .game-title,
+body.skin-codex .skin-label,
+body.skin-codex .workshop-res,
 body.skin-codex #wave-label {
-  color: #3b2310;
+  color: #2b1a0c !important;
 }
 
 body.skin-codex .skill-sub,
-body.skin-codex .insp-desc {
-  color: #5c3e22;
+body.skin-codex .insp-desc,
+body.skin-codex .gb-empty,
+body.skin-codex #guestbook-lock-tip {
+  color: #54371d !important;
 }
+
+body.skin-codex .mob-tips,
+body.skin-codex .gb-form,
+body.skin-codex .gb-item {
+  background: rgba(110, 76, 40, 0.12);
+  border-color: rgba(107, 73, 40, 0.45);
+  color: #2b1a0c;
+}
+
+body.skin-codex .gb-body { color: #2b1a0c; }
+body.skin-codex .gb-meta { color: #8f2d14 !important; }
+body.skin-codex .gb-inputs input { background: #faf3e4; color: #2b1a0c; border-color: #7c5630; }
+body.skin-codex .secondary-btn { background: #ead7b3; color: #2b1a0c; border-color: #704d2a; }
 
 .gb-form { margin: 8px 0; padding: 8px; border-radius: 8px; background: rgba(16, 11, 6, 0.45); border: 1px solid rgba(198, 154, 75, 0.45); }
 .gb-inputs { display: flex; flex-direction: column; gap: 6px; }
