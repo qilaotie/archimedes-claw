@@ -126,6 +126,11 @@ class GameRenderer {
     // 前景海浪（遮住船底吃水线）
     safeDraw(() => this._drawFrontSea(ctx, game.physics, t));
 
+    // 海面燃烧火油区
+    if (game.oilZones && game.oilZones.length > 0) {
+      safeDraw(() => this._drawOilZones(ctx, game, t));
+    }
+
     // 冲击波环
     safeDraw(() => this._drawShockwaves(ctx, game.shockwaves));
 
@@ -1605,19 +1610,19 @@ class GameRenderer {
 
     ctx.save();
     ctx.translate(p.x, p.y);
-    if (p.kind === 'ballista') {
+    if (p.kind === 'ballista' || p.kind === 'rain_arrow') {
       ctx.rotate(Math.atan2(p.vy, p.vx));
-      ctx.strokeStyle = '#4e331b';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = p.kind === 'rain_arrow' ? '#5c3416' : '#4e331b';
+      ctx.lineWidth = p.kind === 'rain_arrow' ? 2.4 : 3;
       ctx.beginPath();
-      ctx.moveTo(-14, 0);
+      ctx.moveTo(p.kind === 'rain_arrow' ? -12 : -14, 0);
       ctx.lineTo(10, 0);
       ctx.stroke();
-      ctx.fillStyle = '#d0ebff';
+      ctx.fillStyle = p.kind === 'rain_arrow' ? '#ff922b' : '#d0ebff';
       ctx.beginPath();
       ctx.moveTo(14, 0);
-      ctx.lineTo(6, -4);
-      ctx.lineTo(6, 4);
+      ctx.lineTo(6, -3.5);
+      ctx.lineTo(6, 3.5);
       ctx.closePath();
       ctx.fill();
     } else {
@@ -1899,6 +1904,53 @@ class GameRenderer {
       ctx.quadraticCurveTo(x + 7, H - 8, x, H - 2);
       ctx.quadraticCurveTo(x - 7, H - 8, x, H - 18);
       ctx.fill();
+    }
+  }
+
+  _drawOilZones(ctx, game, t) {
+    for (const z of game.oilZones) {
+      const alpha = Math.min(1, z.timer / 1.2);
+      const x1 = z.x - z.width * 0.5;
+      const x2 = z.x + z.width * 0.5;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // 黑色浮油层（贴着实时海浪起伏）
+      ctx.strokeStyle = 'rgba(22, 16, 12, 0.85)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let x = x1; x <= x2; x += 14) {
+        const y = game.physics.getWaveHeight(x, t) + 5;
+        if (x === x1) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 炽热希腊火波浪带
+      ctx.strokeStyle = '#ff6d1f';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // 跳跃火舌
+      for (let x = x1 + 12; x < x2 - 8; x += 22) {
+        const wy = game.physics.getWaveHeight(x, t) + 2;
+        const fh = 12 + Math.sin(t * 16 + x * 0.15) * 6;
+        ctx.fillStyle = '#ff7b24';
+        ctx.beginPath();
+        ctx.moveTo(x - 7, wy);
+        ctx.quadraticCurveTo(x, wy - fh * 1.4, x + 7, wy);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.moveTo(x - 3.5, wy);
+        ctx.quadraticCurveTo(x, wy - fh * 0.85, x + 3.5, wy);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
