@@ -1201,6 +1201,7 @@ class Game {
           if (this.wave >= AC.CONFIG.MAX_WAVES) {
             this.mode = 'victory';
             this.clearSave();
+            try { localStorage.setItem('ac_cleared_v1', '1'); } catch (_) {}
             this.ui.showEndModal(true, this);
           } else {
             this.mode = 'upgrade';
