@@ -1280,14 +1280,34 @@ class Game {
     this._updateSeaItems(dt);
     this._updateLoots(dt);
 
-    // 多米诺保龄球碰撞（若任一方为爆破船，直接引爆！）
-    this.physics.resolveShipCollisions(this.ships, (a, b, relSpeed, cx, cy) => {
+    // 多米诺保龄球碰撞（若任一方为爆破船，直接引爆；若敌船顶撞挂着的肉盾船，猛飙张力+撞碎肉盾！）
+    this.physics.resolveShipCollisions(this.ships, (a, b, relSpeed, cx, cy, isHookedRam) => {
       if (a.isFireship) {
         this._detonateFireship(a, false);
         return;
       }
       if (b.isFireship) {
         this._detonateFireship(b, false);
+        return;
+      }
+      if (isHookedRam) {
+        const hookedShip = a.hooked ? a : b;
+        const rammer = a.hooked ? b : a;
+        const heavy = rammer.hasTower || rammer.isMothership;
+        const tensionSpike = (heavy ? 36 : 26) * this.getDiff().tensionMult;
+        if (this.eurekaTimer <= 0) {
+          this.tension = Math.min(this.getMaxTension(), this.tension + tensionSpike);
+          if (this.tension >= this.getMaxTension()) {
+            this._snapChain();
+          }
+        }
+        this.damageShip(hookedShip, heavy ? 38 : 24, '#ff6b57');
+        this.damageShip(rammer, 8, '#ffba75', true);
+        this.addFloatingText(cx, cy - 34, `撞角顶击! +${Math.round(tensionSpike)}张力`, '#ff6b57', 20);
+        this.spawnSparks(cx, cy, 10, '#ff6b57');
+        this.spawnWoodSplinters(cx, cy, 8);
+        this.shakeMag = Math.max(this.shakeMag, 7);
+        AC.sound.playWoodBreak(false);
         return;
       }
       const flingMult = this.getFlingMultiplier();
