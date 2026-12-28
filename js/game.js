@@ -421,11 +421,11 @@ class Game {
   }
 
   isPointOnCitadel(x, y) {
-    // 缩小判定区：仅限城墙上的“🏛️ 主城”铭牌区域，彻底避免战斗中误触
+    // 仅限城墙偏上方的“🏛️ 主城”铭牌区域（避开移动端左下固定摇杆区）
     const bx = this.isDualSea()
       ? (AC.CONFIG.DUAL_WALL_LEFT_X + AC.CONFIG.DUAL_WALL_RIGHT_X) * 0.5
       : 128;
-    const by = this.isDualSea() ? AC.CONFIG.WALL_TOP_Y + 58 : AC.CONFIG.WALL_TOP_Y + 62;
+    const by = this.isDualSea() ? AC.CONFIG.WALL_TOP_Y + 36 : AC.CONFIG.WALL_TOP_Y + 34;
     const halfW = 62;
     const halfH = 20;
     return Math.abs(x - bx) <= halfW && Math.abs(y - by) <= halfH;
