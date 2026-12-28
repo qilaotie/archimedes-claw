@@ -50,6 +50,10 @@ class Game {
     this.mirrorBeam = null;
     this.springCooldown = 0;
     this.springMaxCooldown = 7.0;
+    this.oilCooldown = 0;
+    this.rainCooldown = 0;
+    this.oilZones = []; // 海面燃烧火油区
+    this.rainQueue = []; // 分批齐射箭雨队列
 
     // 尤里卡时刻（满槽大招）
     this.eureka = 0; // 0..100
@@ -795,6 +799,10 @@ class Game {
         this.triggerMirrorBeam();
       } else if (code === 'KeyQ') {
         this.triggerTorsionSpring();
+      } else if (code === 'KeyG') {
+        this.triggerOilSlick();
+      } else if (code === 'KeyV') {
+        this.triggerArrowRain();
       } else if (code === 'KeyF') {
         this.triggerEureka();
       } else if (code === 'KeyR') {
@@ -942,6 +950,157 @@ class Game {
     AC.sound.playSpring();
   }
 
+  getTacticalSkillCost(skillId) {
+    const def = AC.CONFIG.TACTICAL_SKILLS[skillId];
+    if (!def) return null;
+    return this.hellMode ? this.scaleCost(def.cost, 1.3) : def.cost;
+  }
+
+  // 主动技能：向海面倾倒火油并点燃 (G)
+  triggerOilSlick() {
+    if (this.mode !== 'playing') return;
+    const def = AC.CONFIG.TACTICAL_SKILLS.oil_slick;
+    if (this.oilCooldown > 0) return;
+    const cost = this.getTacticalSkillCost('oil_slick');
+    if (!this.canAfford(cost)) {
+      this.ui.showToast(`倾倒火油需要 🪵${cost.wood}木 + 💡${cost.ingenuity}灵感！`, 2.2);
+      return;
+    }
+
+    this.spendResources(cost);
+    const acadCd = Math.max(0.6, 1 - this.getCityLv('academy') * 0.08);
+    this.oilCooldown = def.cooldown * acadCd;
+
+    // 优先倒在铁爪瞄准海面（若靠城墙太近则自动选敌船最密集处）
+    let targetX = this.crane.clawX;
+    if (this.ships.length > 0 && (!this.isDualSea() && targetX < AC.CONFIG.WALL_RIGHT_X + 120)) {
+      const alive = this.ships.filter((s) => !s.sinking);
+      if (alive.length > 0) targetX = alive[0].x;
+    }
+    targetX = Math.max(120, Math.min(AC.CONFIG.WORLD_W - 120, targetX));
+
+    this.oilZones.push({
+      x: targetX,
+      width: def.width,
+      timer: def.duration,
+      maxTimer: def.duration,
+      dps: def.dps * (1 + this.getCityLv('academy') * 0.15),
+      tick: 0,
+    });
+
+    this.spawnFireBurst(targetX, this.physics.getWaveHeight(targetX) - 6, 30);
+    this.shockwaves.push({ x: targetX, y: this.physics.getWaveHeight(targetX), r: 16, maxR: def.width * 0.65, color: '#ff7b24', life: 0.45, maxLife: 0.45 });
+    this.addFloatingText(targetX, this.physics.getWaveHeight(targetX) - 62, '🔥 希腊火海!', '#ff922b', 28);
+    this.shakeMag = Math.max(this.shakeMag, 8);
+    AC.sound.playFireExplosion();
+  }
+
+  // 主动技能：漫天火矢箭雨齐射 (V)
+  triggerArrowRain() {
+    if (this.mode !== 'playing') return;
+    const def = AC.CONFIG.TACTICAL_SKILLS.arrow_rain;
+    if (this.rainCooldown > 0) return;
+    const cost = this.getTacticalSkillCost('arrow_rain');
+    if (!this.canAfford(cost)) {
+      this.ui.showToast(`漫天箭雨需要 🪵${cost.wood}木 + ⛓️${cost.iron}铁！`, 2.2);
+      return;
+    }
+
+    this.spendResources(cost);
+    const acadCd = Math.max(0.6, 1 - this.getCityLv('academy') * 0.08);
+    this.rainCooldown = def.cooldown * acadCd;
+
+    // 决定箭雨中心区域：优先打击敌船所在区域或铁爪瞄准区
+    let centerX = this.crane.clawX;
+    const alive = this.ships.filter((s) => !s.sinking);
+    if (alive.length > 0) {
+      // 若鼠标不在海面就瞄准敌船群平均位置
+      if (!this.isDualSea() && centerX < AC.CONFIG.WALL_RIGHT_X + 140) {
+        centerX = alive.reduce((acc, s) => acc + s.x, 0) / alive.length;
+      }
+    }
+    centerX = Math.max(140, Math.min(AC.CONFIG.WORLD_W - 140, centerX));
+
+    const dmgScale = (1 + this.getCityLv('armory') * 0.15) * (this.hellMode ? 0.78 : 1.0);
+    for (let i = 0; i < def.count; i++) {
+      this.rainQueue.push({
+        delay: (i / def.count) * 0.85 + Math.random() * 0.08,
+        targetX: centerX + (Math.random() - 0.5) * 340,
+        damage: def.damage * dmgScale,
+      });
+    }
+    this.rainQueue.sort((a, b) => a.delay - b.delay);
+
+    this.addFloatingText(centerX, 240, '🏹 漫天箭雨!!', '#ffe066', 30);
+    this.shakeMag = Math.max(this.shakeMag, 6);
+    AC.sound.playFling();
+  }
+
+  _updateOilZones(dt) {
+    for (let i = this.oilZones.length - 1; i >= 0; i--) {
+      const z = this.oilZones[i];
+      z.timer -= dt;
+      z.tick += dt;
+      if (Math.random() < dt * 16) {
+        const fx = z.x + (Math.random() - 0.5) * z.width;
+        const fy = this.physics.getWaveHeight(fx) - 2;
+        this.particles.push({
+          x: fx, y: fy,
+          vx: (Math.random() - 0.5) * 26,
+          vy: -45 - Math.random() * 55,
+          size: 5 + Math.random() * 6,
+          color: Math.random() < 0.5 ? '#ff6d1f' : '#ffd147',
+          life: 0.32 + Math.random() * 0.25,
+          maxLife: 0.57,
+          gravity: -40,
+        });
+      }
+      if (z.tick >= 0.35) {
+        z.tick = 0;
+        const halfW = z.width * 0.5;
+        for (const s of this.ships) {
+          if (s.sinking || s.hooked || s.thrown) continue;
+          if (Math.abs(s.x - z.x) <= halfW + s.width * 0.35) {
+            s.burnTimer = Math.max(s.burnTimer, 4.0);
+            s.sailBurned = true;
+            this.damageShip(s, z.dps * 0.35, '#ff922b', true);
+          }
+        }
+      }
+      if (z.timer <= 0) this.oilZones.splice(i, 1);
+    }
+  }
+
+  _updateRainQueue(dt) {
+    if (this.rainQueue.length === 0) return;
+    const pivotX = this.isDualSea() ? AC.CONFIG.DUAL_CRANE_PIVOT_X : AC.CONFIG.WALL_RIGHT_X - 28;
+    const pivotY = AC.CONFIG.WALL_TOP_Y - 10;
+    for (let i = this.rainQueue.length - 1; i >= 0; i--) {
+      this.rainQueue[i].delay -= dt;
+      if (this.rainQueue[i].delay <= 0) {
+        const item = this.rainQueue.splice(i, 1)[0];
+        const tx = Math.max(40, Math.min(AC.CONFIG.WORLD_W - 40, item.targetX));
+        const ty = this.physics.getWaveHeight(tx);
+        const flightT = 0.72 + Math.random() * 0.22;
+        const g = 720;
+        const vx = (tx - pivotX) / flightT;
+        const vy = (ty - pivotY - 0.5 * g * flightT * flightT) / flightT;
+        this.friendlyProjectiles.push({
+          kind: 'rain_arrow',
+          x: pivotX + (Math.random() - 0.5) * 32,
+          y: pivotY + (Math.random() - 0.5) * 18,
+          vx,
+          vy,
+          gravity: g,
+          damage: item.damage,
+          splashRadius: 0,
+          life: 2.0,
+        });
+        if (Math.random() < 0.28) AC.sound.playDrop();
+      }
+    }
+  }
+
   triggerMirrorBeam(freeAuto = false) {
     const lv = this.upgrades.bronze_mirror || 0;
     if (!freeAuto && (lv <= 0 || this.mirrorCooldown > 0)) return;
@@ -1061,6 +1220,8 @@ class Game {
     this.rightClickCooldown = Math.max(0, this.rightClickCooldown - dt);
     this.mirrorCooldown = Math.max(0, this.mirrorCooldown - dt);
     this.springCooldown = Math.max(0, this.springCooldown - dt);
+    this.oilCooldown = Math.max(0, this.oilCooldown - dt);
+    this.rainCooldown = Math.max(0, this.rainCooldown - dt);
     if (this.mirrorBeam) {
       this.mirrorBeam.timer -= dt;
       if (this.mirrorBeam.timer <= 0) this.mirrorBeam = null;
@@ -1162,6 +1323,8 @@ class Game {
 
     this._updateProjectiles(dt);
     this._updateTurrets(dt);
+    this._updateOilZones(dt);
+    this._updateRainQueue(dt);
     this._updateFriendlyProjectiles(dt);
     this._updateParticles(dt);
     this._updateShockwaves(dt);
