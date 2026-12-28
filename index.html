@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=20261228e" />
+  <link rel="stylesheet" href="css/style.css?v=20261228f" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -108,7 +108,9 @@
       <div class="skin-selector">
         <span class="skin-label">🎨 画风皮肤：</span>
         <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
-        <button class="skin-btn" data-skin="pottery">🏺 古希腊黑绘陶瓶</button>
+        <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
+        <button class="skin-btn" data-skin="medieval">📜 泥金手抄本</button>
+        <button class="skin-btn" data-skin="codex">📐 羊皮纸手稿</button>
       </div>
       <div id="wave-selector" class="wave-selector hidden">
         <div class="wave-selector-head">🔑 隐藏选关器（选择起始波次，自动补发对应初始资源）</div>
@@ -117,6 +119,7 @@
       <div class="modal-actions-row">
         <button id="btn-start" class="cta-btn">守卫叙拉古</button>
         <button id="btn-continue" class="secondary-btn continue-btn hidden">📂 继续存档</button>
+        <button class="secondary-btn btn-open-guestbook">📜 荣誉留言板</button>
       </div>
     </div>
   </section>
@@ -176,9 +179,11 @@
       <div class="modal-actions">
         <button id="btn-resume" class="cta-btn">继续战斗</button>
         <button id="btn-manual-save" class="secondary-btn">💾 手动存档</button>
-        <div class="skin-selector" style="margin:4px 0;">
-          <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
-          <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
+        <div class="skin-selector" style="margin:4px 0;flex-wrap:wrap;">
+          <button class="skin-btn selected" data-skin="classic">地中海</button>
+          <button class="skin-btn" data-skin="pottery">🏺 陶瓶</button>
+          <button class="skin-btn" data-skin="medieval">📜 泥金</button>
+          <button class="skin-btn" data-skin="codex">📐 手稿</button>
         </div>
         <button id="btn-pause-restart" class="secondary-btn">重开本局</button>
         <button class="secondary-btn btn-to-menu">切换模式（回标题页）</button>
@@ -194,18 +199,40 @@
       <div id="end-stats" class="stats-grid"></div>
       <div class="modal-actions-row">
         <button id="btn-restart" class="cta-btn">再战一次</button>
+        <button id="btn-open-gb-end" class="secondary-btn btn-open-guestbook hidden">✍️ 刻入通关留言板</button>
         <button class="secondary-btn btn-to-menu">返回主菜单</button>
       </div>
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228e"></script>
-  <script src="js/audio.js?v=20261228e"></script>
-  <script src="js/physics.js?v=20261228e"></script>
-  <script src="js/renderer.js?v=20261228e"></script>
-  <script src="js/citadel.js?v=20261228e"></script>
-  <script src="js/ui.js?v=20261228e"></script>
-  <script src="js/game.js?v=20261228e"></script>
+  <!-- 🏆 通关荣誉留言板 -->
+  <section id="overlay-guestbook" class="overlay hidden">
+    <div class="panel gb-panel">
+      <h2 style="font-size:26px;color:#ffe08a;">🏆 叙拉古通关荣誉留言板</h2>
+      <p id="guestbook-lock-tip" style="font-size:12.5px;color:#d6bd8e;margin:6px 0 10px;">仅限成功击退第 12 波（通关）的守卫者可刻名留念</p>
+      <div id="guestbook-form" class="gb-form hidden">
+        <div class="gb-inputs">
+          <input id="gb-name" type="text" maxlength="20" placeholder="你的指挥官尊称（如：叙拉古小阿）" />
+          <input id="gb-msg" type="text" maxlength="120" placeholder="写下你的通关感言或战术心得…" />
+        </div>
+        <div class="modal-actions-row" style="margin-top:8px;">
+          <button id="btn-gb-submit" class="cta-btn" style="padding:7px 20px;font-size:14px;">🏛️ 刻入荣誉石碑</button>
+          <button id="btn-gb-github" class="secondary-btn" style="padding:7px 16px;font-size:13px;">🌐 同步到全服公共留言板 (GitHub)</button>
+        </div>
+      </div>
+      <div id="guestbook-list" class="gb-list"></div>
+      <button id="btn-gb-close" class="secondary-btn" style="margin-top:12px;">关闭留言板</button>
+    </div>
+  </section>
+
+  <script src="js/config.js?v=20261228f"></script>
+  <script src="js/audio.js?v=20261228f"></script>
+  <script src="js/physics.js?v=20261228f"></script>
+  <script src="js/renderer.js?v=20261228f"></script>
+  <script src="js/citadel.js?v=20261228f"></script>
+  <script src="js/guestbook.js?v=20261228f"></script>
+  <script src="js/ui.js?v=20261228f"></script>
+  <script src="js/game.js?v=20261228f"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
