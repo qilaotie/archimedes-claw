@@ -163,6 +163,10 @@ class Game {
   setDifficulty(diffId) {
     if (AC.CONFIG.DIFFICULTY[diffId]) {
       this.difficulty = diffId;
+      // 在标题界面切换模式时同步刷新背景中的城墙、吊臂支点与炮塔位置
+      if (this.mode === 'title') {
+        this.resetState();
+      }
     }
   }
 
