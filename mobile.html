@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>阿基米德之爪 · 移动版</title>
-  <link rel="stylesheet" href="css/mobile.css?v=20261228e" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261228f" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -104,10 +104,12 @@
         <span>🕹️ 左侧固定摇杆区</span>
         <small>开启后用左下摇杆控吊臂（关闭则为海面拖动焦点）</small>
       </label>
-      <div class="skin-selector">
+      <div class="skin-selector" style="flex-wrap:wrap;">
         <span class="skin-label">🎨 皮肤：</span>
-        <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
-        <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
+        <button class="skin-btn selected" data-skin="classic">地中海</button>
+        <button class="skin-btn" data-skin="pottery">🏺 陶瓶</button>
+        <button class="skin-btn" data-skin="medieval">📜 泥金</button>
+        <button class="skin-btn" data-skin="codex">📐 手稿</button>
       </div>
       <div id="wave-selector" class="wave-selector hidden">
         <div class="wave-selector-head">🔑 隐藏选关器（选择起始波次）</div>
@@ -116,6 +118,7 @@
       <div class="modal-actions-row">
         <button id="btn-start" class="cta-btn">守卫叙拉古</button>
         <button id="btn-continue" class="secondary-btn continue-btn hidden">📂 继续存档</button>
+        <button class="secondary-btn btn-open-guestbook">📜 留言板</button>
       </div>
       <a class="link-desktop" href="index.html?desktop=1">切换到电脑版</a>
     </div>
@@ -176,9 +179,11 @@
       <div class="modal-actions">
         <button id="btn-resume" class="cta-btn">继续战斗</button>
         <button id="btn-manual-save" class="secondary-btn">💾 手动存档</button>
-        <div class="skin-selector" style="margin:2px 0;">
-          <button class="skin-btn selected" data-skin="classic">地中海手绘</button>
-          <button class="skin-btn" data-skin="pottery">🏺 黑绘陶瓶</button>
+        <div class="skin-selector" style="margin:2px 0;flex-wrap:wrap;">
+          <button class="skin-btn selected" data-skin="classic">地中海</button>
+          <button class="skin-btn" data-skin="pottery">🏺 陶瓶</button>
+          <button class="skin-btn" data-skin="medieval">📜 泥金</button>
+          <button class="skin-btn" data-skin="codex">📐 手稿</button>
         </div>
         <button id="btn-pause-restart" class="secondary-btn">重开本局</button>
         <button class="secondary-btn btn-to-menu">切换模式（回标题页）</button>
@@ -194,19 +199,41 @@
       <div id="end-stats" class="stats-grid"></div>
       <div class="modal-actions-row">
         <button id="btn-restart" class="cta-btn">再战一次</button>
+        <button id="btn-open-gb-end" class="secondary-btn btn-open-guestbook hidden">✍️ 通关留名</button>
         <button class="secondary-btn btn-to-menu">返回主菜单</button>
       </div>
     </div>
   </section>
 
-  <script src="js/config.js?v=20261228e"></script>
-  <script src="js/audio.js?v=20261228e"></script>
-  <script src="js/physics.js?v=20261228e"></script>
-  <script src="js/renderer.js?v=20261228e"></script>
-  <script src="js/citadel.js?v=20261228e"></script>
-  <script src="js/ui.js?v=20261228e"></script>
-  <script src="js/game.js?v=20261228e"></script>
-  <script src="js/mobile.js?v=20261228e"></script>
+  <!-- 🏆 通关荣誉留言板 -->
+  <section id="overlay-guestbook" class="overlay hidden">
+    <div class="panel gb-panel">
+      <h2 style="font-size:20px;color:#ffe08a;">🏆 通关荣誉留言板</h2>
+      <p id="guestbook-lock-tip" style="font-size:11.5px;color:#d6bd8e;margin:4px 0 8px;">通关第 12 波后解锁留名</p>
+      <div id="guestbook-form" class="gb-form hidden">
+        <div class="gb-inputs">
+          <input id="gb-name" type="text" maxlength="20" placeholder="指挥官昵称" />
+          <input id="gb-msg" type="text" maxlength="120" placeholder="写下你的通关感言…" />
+        </div>
+        <div class="modal-actions-row" style="margin-top:6px;">
+          <button id="btn-gb-submit" class="cta-btn" style="padding:6px 14px;font-size:12.5px;">🏛️ 刻名留念</button>
+          <button id="btn-gb-github" class="secondary-btn" style="padding:6px 12px;font-size:11.5px;">🌐 同步全服</button>
+        </div>
+      </div>
+      <div id="guestbook-list" class="gb-list"></div>
+      <button id="btn-gb-close" class="secondary-btn" style="margin-top:10px;">关闭</button>
+    </div>
+  </section>
+
+  <script src="js/config.js?v=20261228f"></script>
+  <script src="js/audio.js?v=20261228f"></script>
+  <script src="js/physics.js?v=20261228f"></script>
+  <script src="js/renderer.js?v=20261228f"></script>
+  <script src="js/citadel.js?v=20261228f"></script>
+  <script src="js/guestbook.js?v=20261228f"></script>
+  <script src="js/ui.js?v=20261228f"></script>
+  <script src="js/game.js?v=20261228f"></script>
+  <script src="js/mobile.js?v=20261228f"></script>
   <script>
     (function () {
       const canvas = document.getElementById('game-canvas');
