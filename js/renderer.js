@@ -1149,13 +1149,21 @@ class GameRenderer {
     ctx.strokeStyle = 'rgba(20, 14, 9, 0.88)';
     const badge = isEureka
       ? '∞'
-      : game.sweetCharge >= 2
-        ? '⚡过载'
-        : game.sweetCharge === 1
-          ? '●○'
-          : `${Math.round(tRatio * 100)}%`;
+      : inDanger
+        ? '⚠快松!'
+        : game.sweetCharge >= 2
+          ? '⚡满力!'
+          : (inSweet && !c.shipInWater)
+            ? '✦可重甩'
+            : (c.shipInWater && isHooked && !game.pulling)
+              ? '长按起吊'
+              : game.sweetCharge === 1
+                ? '●○'
+                : `${Math.round(tRatio * 100)}%`;
     ctx.strokeText(badge, labelX, labelY);
-    ctx.fillStyle = isEureka || game.sweetCharge >= 2 ? '#ffe866' : (inDanger ? '#ff6b57' : '#f7ebd2');
+    ctx.fillStyle = isEureka || game.sweetCharge >= 2 || (inSweet && !c.shipInWater)
+      ? '#ffe866'
+      : (inDanger ? '#ff6b57' : (c.shipInWater && isHooked && !game.pulling ? '#74c0fc' : '#f7ebd2'));
     ctx.fillText(badge, labelX, labelY);
 
     ctx.restore();
