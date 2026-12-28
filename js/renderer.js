@@ -626,8 +626,8 @@ class GameRenderer {
     // 聚光铜镜阵（位于高塔左侧平台）
     this._drawBronzeMirrorStand(ctx, game, t);
 
-    // 主城可点击铭牌提示（悬停时高亮）
-    this._drawCitadelBadge(ctx, game, 128, topY + 62);
+    // 主城可点击铭牌提示（上移至城墙靠上位置，彻底避开移动端左下固定摇杆）
+    this._drawCitadelBadge(ctx, game, 128, topY + 34);
   }
 
   _drawDualSeawall(ctx, game, t) {
@@ -717,7 +717,7 @@ class GameRenderer {
     this._drawBronzeMirrorStand(ctx, game, t);
 
     // 中央主城可点击铭牌提示
-    this._drawCitadelBadge(ctx, game, (lx + rx) * 0.5, topY + 58);
+    this._drawCitadelBadge(ctx, game, (lx + rx) * 0.5, topY + 36);
   }
 
   _drawCitadelBadge(ctx, game, bx, by) {
