@@ -129,16 +129,25 @@ class CitadelView {
   render() {
     const ctx = this.ctx;
     const t = this.time;
-    const pot = Boolean(this.game && this.game.isPottery && this.game.isPottery());
+    const skin = (this.game && this.game.getSkin && this.game.getSkin()) || 'classic';
+    const pot = skin === 'pottery';
+    const med = skin === 'medieval';
+    const cod = skin === 'codex';
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    // 1. 天空背景
+    // 1. 天空背景（同步 4 套画风皮肤）
     const sky = ctx.createLinearGradient(0, 0, 0, 410);
     if (pot) {
       sky.addColorStop(0, '#b5552b');
       sky.addColorStop(0.55, '#cf6e3c');
       sky.addColorStop(1, '#dc824a');
+    } else if (med) {
+      sky.addColorStop(0, '#f5ead0');
+      sky.addColorStop(1, '#e6d2a7');
+    } else if (cod) {
+      sky.addColorStop(0, '#efe1c4');
+      sky.addColorStop(1, '#dcc49b');
     } else {
       sky.addColorStop(0, '#4f86b5');
       sky.addColorStop(0.45, '#d6b485');
