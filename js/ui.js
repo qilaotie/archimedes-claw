@@ -26,6 +26,10 @@ class GameUI {
       mirrorSub: document.getElementById('mirror-sub'),
       btnSpring: document.getElementById('btn-spring'),
       springSub: document.getElementById('spring-sub'),
+      btnOil: document.getElementById('btn-oil'),
+      oilSub: document.getElementById('oil-sub'),
+      btnRain: document.getElementById('btn-rain'),
+      rainSub: document.getElementById('rain-sub'),
       btnRelease: document.getElementById('btn-release'),
       btnMute: document.getElementById('btn-mute'),
       btnSalvage: document.getElementById('btn-salvage'),
@@ -271,6 +275,18 @@ class GameUI {
       AC.sound.unlock();
       game.triggerTorsionSpring();
     });
+    if (this.el.btnOil) {
+      this.el.btnOil.addEventListener('click', () => {
+        AC.sound.unlock();
+        game.triggerOilSlick();
+      });
+    }
+    if (this.el.btnRain) {
+      this.el.btnRain.addEventListener('click', () => {
+        AC.sound.unlock();
+        game.triggerArrowRain();
+      });
+    }
     this.el.btnSalvage.addEventListener('click', () => {
       AC.sound.unlock();
       game.applyFreeSalvage();
@@ -482,6 +498,26 @@ class GameUI {
     this.el.btnSpring.querySelector('.skill-sub').textContent = springLv <= 0
       ? '未安装'
       : game.springCooldown > 0 ? `${game.springCooldown.toFixed(1)}s` : `Lv.${springLv} 就绪`;
+
+    // 倾倒火油按钮 (G)
+    if (this.el.btnOil && this.el.oilSub) {
+      const cost = game.getTacticalSkillCost('oil_slick');
+      const can = game.oilCooldown <= 0 && game.canAfford(cost);
+      this.el.btnOil.disabled = !can;
+      this.el.oilSub.textContent = game.oilCooldown > 0
+        ? `${game.oilCooldown.toFixed(1)}s`
+        : `${cost.wood}木${cost.ingenuity}灵`;
+    }
+
+    // 漫天箭雨按钮 (V)
+    if (this.el.btnRain && this.el.rainSub) {
+      const cost = game.getTacticalSkillCost('arrow_rain');
+      const can = game.rainCooldown <= 0 && game.canAfford(cost);
+      this.el.btnRain.disabled = !can;
+      this.el.rainSub.textContent = game.rainCooldown > 0
+        ? `${game.rainCooldown.toFixed(1)}s`
+        : `${cost.wood}木${cost.iron}铁`;
+    }
 
     // 松爪/处决按钮状态
     if (this.el.btnRelease) {
