@@ -102,6 +102,25 @@ AC.CONFIG = {
     waveAmpMult: 1.35,
   },
 
+  // 高代价主动战术技能（消耗资源 + 长冷却）
+  TACTICAL_SKILLS: {
+    oil_slick: {
+      name: '倾倒火油',
+      cost: { wood: 25, ingenuity: 18 },
+      cooldown: 16,
+      width: 260,
+      duration: 9.0,
+      dps: 26,
+    },
+    arrow_rain: {
+      name: '漫天箭雨',
+      cost: { wood: 30, iron: 22 },
+      cooldown: 15,
+      count: 34,
+      damage: 18,
+    },
+  },
+
   // 主城可升级模块（单击城墙进入主城面板）
   CITY_MODULES: [
     {
