@@ -413,11 +413,14 @@ class Game {
   }
 
   isPointOnCitadel(x, y) {
-    if (y < AC.CONFIG.TOWER_TOP_Y - 22 || y > AC.CONFIG.WORLD_H) return false;
-    if (this.isDualSea()) {
-      return x >= AC.CONFIG.DUAL_WALL_LEFT_X && x <= AC.CONFIG.DUAL_WALL_RIGHT_X;
-    }
-    return x >= 0 && x <= AC.CONFIG.WALL_RIGHT_X;
+    // 缩小判定区：仅限城墙上的“🏛️ 主城”铭牌区域，彻底避免战斗中误触
+    const bx = this.isDualSea()
+      ? (AC.CONFIG.DUAL_WALL_LEFT_X + AC.CONFIG.DUAL_WALL_RIGHT_X) * 0.5
+      : 128;
+    const by = this.isDualSea() ? AC.CONFIG.WALL_TOP_Y + 58 : AC.CONFIG.WALL_TOP_Y + 62;
+    const halfW = 62;
+    const halfH = 20;
+    return Math.abs(x - bx) <= halfW && Math.abs(y - by) <= halfH;
   }
 
   openCitadel() {
