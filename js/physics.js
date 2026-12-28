@@ -151,9 +151,18 @@ class PhysicsWorld {
       crane.clawVx += (tip.x - crane.prevTipX) * tipTransfer / Math.max(0.016, dt) * dt * 0.45;
     }
 
-    // 如果吊臂水平猛甩，给摆动铁爪额外切向惯性
-    const tipVx = (tip.x - crane.prevTipX) / Math.max(0.016, dt);
+    // 计算吊臂尖端速度与加速度（用于向上提船张力、急拉惯性张力与水平甩击）
+    const safeDt = Math.max(0.016, dt);
+    const tipVx = (tip.x - crane.prevTipX) / safeDt;
+    const tipVy = (tip.y - crane.prevTipY) / safeDt;
+    const rawAx = (tipVx - (crane.tipVx || 0)) / safeDt;
+    const rawAy = (tipVy - (crane.tipVy || 0)) / safeDt;
+    const rawAccel = Math.min(4500, Math.hypot(rawAx, rawAy));
+    crane.tipAccel = (crane.tipAccel || 0) * 0.55 + rawAccel * 0.45;
     crane.tipVx = tipVx;
+    crane.tipVy = tipVy;
+    crane.tipUpSpeed = Math.max(0, -tipVy);
+
     if (hasCargo && Math.abs(tipVx) > 25) {
       const whipFactor = shipInWater ? 0.003 : 0.015;
       crane.clawVx += tipVx * whipFactor / Math.sqrt(totalMass);
