@@ -804,3 +804,60 @@ body.skin-pottery .citadel-inspector {
   background: #15100d;
   border-color: #d97c46;
 }
+
+/* 📜 中世纪泥金手抄本 移动端皮肤 */
+body.skin-medieval .hud-group,
+body.skin-medieval .panel,
+body.skin-medieval .skill-btn,
+body.skin-medieval .upgrade-card,
+body.skin-medieval .citadel-shell,
+body.skin-medieval .citadel-topbar,
+body.skin-medieval .citadel-inspector {
+  background: rgba(24, 46, 102, 0.94);
+  border-color: #e3b94f;
+}
+
+/* 📐 达芬奇羊皮纸手稿 移动端皮肤 */
+body.skin-codex .hud-group,
+body.skin-codex .panel,
+body.skin-codex .skill-btn,
+body.skin-codex .upgrade-card,
+body.skin-codex .citadel-shell,
+body.skin-codex .citadel-topbar,
+body.skin-codex .citadel-inspector {
+  background: rgba(236, 220, 188, 0.96);
+  border-color: #6b4928;
+  color: #362210;
+}
+
+body.skin-codex .res-pill,
+body.skin-codex .skill-name,
+body.skin-codex .game-title,
+body.skin-codex #wave-label {
+  color: #3b2310;
+}
+
+body.skin-codex .skill-sub,
+body.skin-codex .insp-desc {
+  color: #5c3e22;
+}
+
+.gb-form { margin: 8px 0; padding: 8px; border-radius: 8px; background: rgba(16, 11, 6, 0.45); border: 1px solid rgba(198, 154, 75, 0.45); }
+.gb-inputs { display: flex; flex-direction: column; gap: 6px; }
+.gb-inputs input {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid #9c793e;
+  background: rgba(24, 17, 10, 0.88);
+  color: #f7ebd2;
+  font-size: 12.5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.gb-list { max-height: 210px; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.gb-item { background: rgba(18, 12, 7, 0.55); border: 1px solid rgba(198, 154, 75, 0.45); border-radius: 7px; padding: 7px 9px; }
+.gb-meta { display: flex; justify-content: space-between; font-size: 11px; color: #ffd875; margin-bottom: 3px; }
+.gb-meta span { color: #c7b084; }
+.gb-body { font-size: 12px; line-height: 1.45; color: #f3e4c6; word-break: break-word; }
+.gb-empty { text-align: center; padding: 16px 8px; font-size: 12px; color: #cfb78a; }
