@@ -668,6 +668,136 @@ body.skin-pottery .citadel-inspector {
   border-color: #d97c46;
 }
 
+/* 📜 中世纪泥金手抄本 UI 皮肤（皇家群青蓝 + 鎏金边） */
+body.skin-medieval .hud-group,
+body.skin-medieval #hud-bottom,
+body.skin-medieval .panel,
+body.skin-medieval .upgrade-card,
+body.skin-medieval .citadel-shell,
+body.skin-medieval .citadel-topbar,
+body.skin-medieval .citadel-inspector {
+  background: linear-gradient(180deg, rgba(28, 52, 112, 0.94), rgba(16, 33, 76, 0.97));
+  border-color: #e3b94f;
+}
+
+body.skin-medieval .skill-btn {
+  background: linear-gradient(180deg, #254594, #162c63);
+  border-color: #e3b94f;
+}
+
+body.skin-medieval .cta-btn {
+  background: linear-gradient(180deg, #f0c95c, #b88722);
+  color: #182342;
+  border-color: #fff2b3;
+}
+
+/* 📐 达芬奇羊皮纸手稿 UI 皮肤（温润羊皮纸 + 复古棕墨线） */
+body.skin-codex .hud-group,
+body.skin-codex #hud-bottom,
+body.skin-codex .panel,
+body.skin-codex .upgrade-card,
+body.skin-codex .citadel-shell,
+body.skin-codex .citadel-topbar,
+body.skin-codex .citadel-inspector {
+  background: linear-gradient(180deg, rgba(242, 229, 202, 0.95), rgba(226, 207, 172, 0.97));
+  border-color: #6b4928;
+  color: #362210;
+}
+
+body.skin-codex .res-pill,
+body.skin-codex .game-title,
+body.skin-codex #wave-label,
+body.skin-codex .citadel-title,
+body.skin-codex .insp-name-row,
+body.skin-codex .card-name,
+body.skin-codex .skill-name {
+  color: #3b2310;
+  text-shadow: none;
+}
+
+body.skin-codex .res-pill small,
+body.skin-codex .skill-sub,
+body.skin-codex .insp-desc,
+body.skin-codex .card-desc,
+body.skin-codex .game-subtitle,
+body.skin-codex .controls-grid {
+  color: #5c3e22;
+}
+
+body.skin-codex .skill-btn,
+body.skin-codex .secondary-btn {
+  background: linear-gradient(180deg, #efe0c1, #dcc398);
+  border-color: #704d2a;
+  color: #362210;
+}
+
+body.skin-codex .cta-btn {
+  background: linear-gradient(180deg, #a64926, #7a3117);
+  color: #fbf2df;
+  border-color: #59220e;
+}
+
+/* 🏆 通关荣誉留言板 */
+.gb-panel { max-width: 680px; }
+
+.gb-form {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(16, 11, 6, 0.45);
+  border: 1px solid rgba(198, 154, 75, 0.45);
+}
+
+.gb-inputs {
+  display: flex;
+  gap: 8px;
+}
+
+.gb-inputs input {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1.5px solid #9c793e;
+  background: rgba(24, 17, 10, 0.85);
+  color: #f7ebd2;
+  font-size: 13.5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.gb-inputs input:first-child { max-width: 190px; }
+
+.gb-list {
+  max-height: 290px;
+  overflow-y: auto;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.gb-item {
+  background: rgba(18, 12, 7, 0.55);
+  border: 1px solid rgba(198, 154, 75, 0.45);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+.gb-item.gh { border-color: rgba(130, 201, 30, 0.55); }
+
+.gb-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #ffd875;
+  margin-bottom: 4px;
+}
+
+.gb-meta span { color: #c7b084; }
+.gb-body { font-size: 13.5px; line-height: 1.5; color: #f3e4c6; word-break: break-word; }
+.gb-empty { text-align: center; padding: 24px 10px; font-size: 13.5px; color: #cfb78a; }
+
 .skill-name {
   font-size: 13px;
   font-weight: 700;
