@@ -59,6 +59,7 @@ class GameUI {
       btnGbSubmit: document.getElementById('btn-gb-submit'),
       btnGbGithub: document.getElementById('btn-gb-github'),
       btnGbClose: document.getElementById('btn-gb-close'),
+      btnOpenGbTitle: document.getElementById('btn-open-gb-title'),
       btnOpenGbEnd: document.getElementById('btn-open-gb-end'),
       endOverlay: document.getElementById('overlay-end'),
       endTitle: document.getElementById('end-title'),
@@ -158,9 +159,13 @@ class GameUI {
       });
     });
 
-    // 通关荣誉留言板按钮与提交
+    // 通关荣誉留言板按钮与提交（仅通关后解锁入口）
     document.querySelectorAll('.btn-open-guestbook').forEach((btn) => {
-      btn.addEventListener('click', () => this.openGuestbook(game, game.mode === 'victory'));
+      btn.addEventListener('click', () => {
+        let cleared = false;
+        try { cleared = localStorage.getItem('ac_cleared_v1') === '1'; } catch (_) {}
+        this.openGuestbook(game, cleared || game.mode === 'victory');
+      });
     });
     if (this.el.btnGbClose) {
       this.el.btnGbClose.addEventListener('click', () => {
@@ -268,6 +273,14 @@ class GameUI {
       this.el.btnMute.textContent = muted ? '🔇' : '🔊';
     });
     this.refreshSaveButton(game);
+    this.refreshGuestbookUnlock();
+  }
+
+  refreshGuestbookUnlock() {
+    if (!this.el.btnOpenGbTitle) return;
+    let cleared = false;
+    try { cleared = localStorage.getItem('ac_cleared_v1') === '1'; } catch (_) {}
+    this.el.btnOpenGbTitle.classList.toggle('hidden', !cleared);
   }
 
   refreshSaveButton(game) {
@@ -356,6 +369,7 @@ class GameUI {
     this.hideAllOverlays();
     this.el.titleOverlay.classList.remove('hidden');
     if (this.game) this.refreshSaveButton(this.game);
+    this.refreshGuestbookUnlock();
   }
 
   updateWaveBanner(text) {
@@ -546,6 +560,7 @@ class GameUI {
 
   showEndModal(victory, game) {
     this.el.endOverlay.classList.remove('hidden');
+    if (victory) this.refreshGuestbookUnlock();
     if (this.el.btnOpenGbEnd) {
       this.el.btnOpenGbEnd.classList.toggle('hidden', !victory);
     }
