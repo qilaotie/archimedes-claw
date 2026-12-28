@@ -865,7 +865,11 @@ class Game {
 
     const flingMult = this.getFlingMultiplier();
     const twinBonus = (this.upgrades.twin_hooks || 0) >= 2 ? 1.4 : 1.0;
-    const isOver = this.sweetCharge >= 2 || this.eurekaTimer > 0;
+    const tRatio = Math.max(0, Math.min(1, this.tension / this.getMaxTension()));
+    const inSweetRelease = tRatio >= AC.CONFIG.SWEET_LOW && tRatio <= AC.CONFIG.SWEET_HIGH;
+    const shipInWater = Boolean(this.crane.shipInWater);
+    const isOver = this.sweetCharge >= 2 || this.eurekaTimer > 0 || (inSweetRelease && !shipInWater);
+    const tensionPower = shipInWater ? 0.62 : (0.78 + tRatio * 0.58);
     const surgeBoost = this.surgeActive ? 1.25 : 1.0;
 
     for (const s of this.crane.hookedShips) {
@@ -878,31 +882,36 @@ class Game {
       const liftHeight = waveY - s.y;
       const horizSpeed = Math.abs(this.crane.clawVx);
 
-      if (isOver || horizSpeed > 135) {
+      if (isOver || (!shipInWater && horizSpeed > 125)) {
         const dir = this.crane.clawVx >= -25 ? 1 : -1;
-        const speedBase = isOver ? 760 : Math.min(820, Math.max(410, horizSpeed * 1.9));
-        s.vx = dir * speedBase * flingMult * twinBonus * surgeBoost;
-        s.vy = Math.min(-195, this.crane.clawVy * 0.78 - (isOver ? 140 : 110));
+        const speedBase = isOver ? (this.sweetCharge >= 2 ? 780 : 660) : Math.min(820, Math.max(410, horizSpeed * 1.9));
+        s.vx = dir * speedBase * flingMult * twinBonus * surgeBoost * tensionPower;
+        s.vy = Math.min(-195, this.crane.clawVy * 0.78 - (isOver ? 145 : 110));
         s.angVel = dir * (isOver ? 6.5 : 4.0);
         if (isOver) {
-          this.addFloatingText(s.x, s.y - 42, '过载重甩!!', '#ffe866', 28);
+          const overLabel = this.sweetCharge >= 2 || this.eurekaTimer > 0 ? '过载重甩!!' : '黄金张力重甩!';
+          this.addFloatingText(s.x, s.y - 42, overLabel, '#ffe866', 28);
           this.hitStopTimer = 0.045;
-          this.screenFlash = Math.max(this.screenFlash, 0.25);
+          this.screenFlash = Math.max(this.screenFlash, 0.24);
+          this.addEureka(6);
           AC.sound.playOvercharge();
         } else {
           this.addFloatingText(s.x, s.y - 36, '保龄球甩击!', '#ffb74d', 22);
           AC.sound.playFling();
         }
-      } else if (liftHeight > 78) {
+      } else if (liftHeight > 74) {
         s.vx = this.crane.clawVx * 0.75 + 50;
         s.vy = Math.max(130, this.crane.clawVy + 180);
         s.angVel = 2.6;
         this.addFloatingText(s.x, s.y - 36, '高空处决!', '#ff7f50', 22);
         AC.sound.playDrop();
       } else {
-        s.vx = this.crane.clawVx * 1.15;
+        s.vx = this.crane.clawVx * 0.95;
         s.vy = this.crane.clawVy + 60;
-        s.angVel = 1.0;
+        s.angVel = 0.8;
+        if (shipInWater && !s.isItem) {
+          this.addFloatingText(s.x, s.y - 36, '未吊离水面，甩力不足!', '#adb5bd', 18);
+        }
       }
 
       if (!s.isItem && (this.upgrades.greek_fire || 0) > 0) {
@@ -912,6 +921,7 @@ class Game {
     }
 
     this.sweetCharge = 0;
+    this.sweetHoldTimer = 0;
     this.crane.hookedShips = [];
     this.crane.state = 'retracting';
     this.tension = Math.max(0, this.tension * 0.3);
@@ -1321,6 +1331,15 @@ class Game {
       this.damageShip(a, baseDmg * 0.35, '#ffba75');
       this.damageShip(b, baseDmg, a.overcharged ? '#ffe866' : '#ff9f43');
 
+      // 吊在半空甩船当流星锤撞击时，也会对铁链造成真实冲击张力
+      if ((a.hooked || b.hooked) && this.eurekaTimer <= 0) {
+        this.tension = Math.min(this.getMaxTension(), this.tension + 15 * this.getDiff().tensionMult);
+        if (this.tension >= this.getMaxTension()) {
+          this._snapChain();
+          return;
+        }
+      }
+
       if (!b.armorBroken && relSpeed > 240) {
         b.armorBroken = true;
         this.addFloatingText(b.x, b.y - 68, '撞裂护甲!', '#ffd43b', 24);
@@ -1485,22 +1504,75 @@ class Game {
       const totalWeight = c.hookedShips.reduce((sum, s) => sum + (s.isItem ? 0.45 : this.physics.getShipEffectiveWeight(s)), 0);
       const waveEnergy = this.physics.getWaveEnergy(c.clawX);
       const twinFactor = (this.upgrades.twin_hooks || 0) > 0 && c.hookedShips.length === 1 ? 0.85 : 1.0;
+      const diffTension = this.getDiff().tensionMult;
+      const shipInWater = Boolean(c.shipInWater);
+      const dragSpeed = Math.abs(c.tipVx || 0) + Math.abs(c.clawVx) * 0.65;
 
       if (this.pulling) {
-        const hoist = this.getHoistSpeed() / Math.max(0.75, Math.sqrt(totalWeight));
+        // 长按收绳：快速把船拉离水面，同时拉升张力；在金色甜区持续长按自动蓄满【过载重甩】！
+        const hoist = (this.getHoistSpeed() * (shipInWater ? 1.18 : 1.0)) / Math.max(0.75, Math.sqrt(totalWeight));
         c.chainLen = Math.max(AC.CONFIG.CHAIN_MIN_LEN, c.chainLen - hoist * dt);
-        c.gearAngle -= 3.8 * dt;
+        c.gearAngle -= 4.2 * dt;
 
         if (this.eurekaTimer <= 0) {
-          const tensionGain = (17 + totalWeight * 23) * waveEnergy * twinFactor * this.getDiff().tensionMult;
+          const tensionGain = (20 + totalWeight * 25) * waveEnergy * twinFactor * diffTension;
           this.tension = Math.min(maxT, this.tension + tensionGain * dt);
           if (this.tension / maxT > 0.65) AC.sound.playCreak(this.tension / maxT);
         }
+
+        const tRatioNow = this.tension / maxT;
+        if (this.sweetCharge < 2 && (this.eurekaTimer > 0 || (tRatioNow >= AC.CONFIG.SWEET_LOW && tRatioNow <= AC.CONFIG.SWEET_HIGH))) {
+          this.sweetHoldTimer = (this.sweetHoldTimer || 0) + dt;
+          if (this.sweetHoldTimer >= 0.42) {
+            this.sweetHoldTimer = 0;
+            this.sweetCharge = Math.min(2, this.sweetCharge + 1);
+            this.addEureka(8);
+            if (this.sweetCharge >= 2) {
+              this.addFloatingText(c.clawX, c.clawY - 34, '满力过载就绪!!', '#ffe866', 25);
+              this.spawnSparks(c.clawX, c.clawY, 16, '#ffe066');
+              this.screenFlash = Math.max(this.screenFlash, 0.16);
+              AC.sound.playOvercharge();
+            } else {
+              this.addFloatingText(c.clawX, c.clawY - 26, '张力蓄力 (1/2)', '#ffe066', 20);
+              this.spawnSparks(c.clawX, c.clawY, 9, '#ffd43b');
+              AC.sound.playSweetSpot();
+            }
+          }
+        }
       } else {
-        const decay = 42 - Math.min(18, totalWeight * 8);
-        this.tension = Math.max(0, this.tension - decay * dt);
+        this.sweetHoldTimer = 0;
+        // 不按左键时：悬空吊着船仍有重力基底张力（绝不归零），且绳索会更快下滑
+        const baseFloor = shipInWater
+          ? Math.min(maxT * 0.16, totalWeight * 7 * diffTension)
+          : Math.min(maxT * 0.42, (12 + totalWeight * 16) * diffTension);
+        const decay = 38 - Math.min(16, totalWeight * 7);
+        if (this.tension > baseFloor) {
+          this.tension = Math.max(baseFloor, this.tension - decay * dt);
+        } else if (this.eurekaTimer <= 0) {
+          this.tension = Math.min(baseFloor, this.tension + 26 * dt);
+        }
         const slipResist = 1 - Math.min(0.65, (this.upgrades.barbed_claw || 0) * 0.22);
-        c.chainLen = Math.min(AC.CONFIG.CHAIN_MAX_LEN, c.chainLen + totalWeight * 22 * slipResist * dt);
+        const slipSpeed = shipInWater ? 20 : 34;
+        c.chainLen = Math.min(AC.CONFIG.CHAIN_MAX_LEN, c.chainLen + totalWeight * slipSpeed * slipResist * dt);
+      }
+
+      // 物理张力惩罚：船还在水里硬拖会因水阻飙张力并溅水花；半空高速猛甩也会产生离心张力
+      if (this.eurekaTimer <= 0) {
+        if (shipInWater && dragSpeed > 65) {
+          const waterDragStrain = (dragSpeed - 65) * 0.09 * totalWeight * diffTension;
+          this.tension = Math.min(maxT, this.tension + waterDragStrain * dt);
+          if (Math.random() < dt * 8) {
+            this.spawnWaterSplash(c.clawX, this.physics.getWaveHeight(c.clawX), 2);
+          }
+        } else if (!shipInWater && Math.abs(c.clawVx) > 165) {
+          const swingStrain = (Math.abs(c.clawVx) - 165) * 0.03 * totalWeight * diffTension;
+          this.tension = Math.min(maxT, this.tension + swingStrain * dt);
+        }
+
+        if (this.tension / maxT >= AC.CONFIG.DANGER_LEVEL) {
+          this.shakeMag = Math.max(this.shakeMag, 1.8);
+          AC.sound.playCreak(this.tension / maxT);
+        }
       }
 
       if (this.eurekaTimer <= 0 && this.tension >= maxT) {
